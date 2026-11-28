@@ -1,0 +1,1364 @@
+﻿id,source,cell,kind,phrase,note,length
+p0001,SN Cup 2024_Cat-t4.ipynb,4,import,from xgboost import XGBClassifier,,33
+p0002,SN Cup 2024_Cat-t4.ipynb,4,import,import numpy as np,,18
+p0003,SN Cup 2024_Cat-t4.ipynb,4,import,import pandas as pd,,19
+p0004,SN Cup 2024_Cat-t4.ipynb,4,import,import matplotlib.pyplot as plt,,31
+p0005,SN Cup 2024_Cat-t4.ipynb,4,import,import lightgbm as lgb,,22
+p0006,SN Cup 2024_Cat-t4.ipynb,4,import,"from catboost import CatBoostClassifier ,Pool",,45
+p0007,SN Cup 2024_Cat-t4.ipynb,4,import,"from sklearn.model_selection import train_test_split, KFold, StratifiedKFold",,76
+p0008,SN Cup 2024_Cat-t4.ipynb,4,import,"from sklearn.metrics import accuracy_score, roc_auc_score, confusion_matrix",,75
+p0009,SN Cup 2024_Cat-t4.ipynb,4,import,import seaborn as sns,,21
+p0010,SN Cup 2024_Cat-t4.ipynb,7,assignment,train = pd.read_csv(Paths.train),,32
+p0011,SN Cup 2024_Cat-t4.ipynb,7,assignment,test =pd.read_csv(Paths.test),,29
+p0012,SN Cup 2024_Cat-t4.ipynb,10,code,train.isnull().sum(),,20
+p0013,SN Cup 2024_Cat-t4.ipynb,12,assignment,"train[""ProdTaken""].value_counts(dropna=False)",,45
+p0014,SN Cup 2024_Cat-t4.ipynb,13,assignment,num_cols = train.select_dtypes(include=np.number).columns,,57
+p0015,SN Cup 2024_Cat-t4.ipynb,13,assignment,cat_cols = train.select_dtypes(include=['object']).columns,,58
+p0016,SN Cup 2024_Cat-t4.ipynb,14,assignment,"all_df = pd.concat([train, test],sort=False).reset_index(drop=True)",,67
+p0017,SN Cup 2024_Cat-t4.ipynb,16,import,import re,,9
+p0018,SN Cup 2024_Cat-t4.ipynb,16,comment,数字のみを抽出し、mapping以外のデータを無視する関数,,29
+p0019,SN Cup 2024_Cat-t4.ipynb,16,function,def extract_numeric(value):,,27
+p0020,SN Cup 2024_Cat-t4.ipynb,16,comment,年齢範囲を対応する値に置き換えるマッピング辞書,,23
+p0021,SN Cup 2024_Cat-t4.ipynb,16,comment,マッピングがある場合は置き換え,,15
+p0022,SN Cup 2024_Cat-t4.ipynb,16,control,if value in age_mapping:,,24
+p0023,SN Cup 2024_Cat-t4.ipynb,16,code,return age_mapping[value],,25
+p0024,SN Cup 2024_Cat-t4.ipynb,16,comment,文字列から数字を抽出する,,12
+p0025,SN Cup 2024_Cat-t4.ipynb,16,control,"if isinstance(value, str):",,26
+p0026,SN Cup 2024_Cat-t4.ipynb,16,assignment,"result = re.findall(r'\d+', value) # 数字を抽出",,42
+p0027,SN Cup 2024_Cat-t4.ipynb,16,code,return int(result[0]) if result else None # 数字が見つかったら返す,,55
+p0028,SN Cup 2024_Cat-t4.ipynb,16,comment,数値型の場合はそのまま返す,,13
+p0029,SN Cup 2024_Cat-t4.ipynb,16,control,"if isinstance(value, (int, float)):",,35
+p0030,SN Cup 2024_Cat-t4.ipynb,16,code,return value,,12
+p0031,SN Cup 2024_Cat-t4.ipynb,16,code,return None,,11
+p0032,SN Cup 2024_Cat-t4.ipynb,16,comment,Age列を数値化,,8
+p0033,SN Cup 2024_Cat-t4.ipynb,16,assignment,all_df['Age'] = all_df['Age'].apply(extract_numeric),,52
+p0034,SN Cup 2024_Cat-t4.ipynb,19,assignment,"croaa_tab =pd.crosstab(train[""CityTier""],train[""ProdTaken""],normalize =""index"")",,79
+p0035,SN Cup 2024_Cat-t4.ipynb,22,assignment,"all_df[""NumberOfPersonVisiting""] = all_df[""NumberOfPersonVisiting""].astype(np.int8)",,83
+p0036,SN Cup 2024_Cat-t4.ipynb,26,comment,7以上の値を4に置き換える,,13
+p0037,SN Cup 2024_Cat-t4.ipynb,26,comment,CityTierに基づいて欠損値を補完します,,22
+p0038,SN Cup 2024_Cat-t4.ipynb,26,comment,欠損値を0の置き換える,,11
+p0039,SN Cup 2024_Cat-t4.ipynb,26,comment,欠損値を削除,,6
+p0040,SN Cup 2024_Cat-t4.ipynb,26,assignment,"duration_data = all_df[""NumberOfFollowups_2""].dropna()",,54
+p0041,SN Cup 2024_Cat-t4.ipynb,26,assignment,"plt.boxplot(duration_data, vert=True, patch_artist=True)",,56
+p0042,SN Cup 2024_Cat-t4.ipynb,26,visualization,"plt.title(""Boxplot of NumberOfFollowups_2"")",,43
+p0043,SN Cup 2024_Cat-t4.ipynb,26,visualization,"plt.ylabel(""Duration"")",,22
+p0044,SN Cup 2024_Cat-t4.ipynb,26,visualization,plt.show(),,10
+p0045,SN Cup 2024_Cat-t4.ipynb,35,comment,平均 0、標準偏差 1 に変換します,,18
+p0046,SN Cup 2024_Cat-t4.ipynb,39,function,def feature_engineering(df):,,28
+p0047,SN Cup 2024_Cat-t4.ipynb,39,assignment,"df[""CityTier""] = df[""CityTier""].astype(""category"")",,50
+p0048,SN Cup 2024_Cat-t4.ipynb,39,code,return df,,9
+p0049,SN Cup 2024_Cat-t4.ipynb,40,assignment,all_df=feature_engineering(all_df),,34
+p0050,SN Cup 2024_Cat-t4.ipynb,41,comment,"特定の値（""Unknown""）で補完",,18
+p0051,SN Cup 2024_Cat-t4.ipynb,41,assignment,"all_df[""TypeofContact""] = all_df[""TypeofContact""].fillna(""Unknown"")",,67
+p0052,SN Cup 2024_Cat-t4.ipynb,45,comment,分と秒を統一する関数,,10
+p0053,SN Cup 2024_Cat-t4.ipynb,45,function,def convert_to_seconds(value):,,30
+p0054,SN Cup 2024_Cat-t4.ipynb,45,control,"if isinstance(value, str): # 値が文字列型の場合のみ処理",,42
+p0055,SN Cup 2024_Cat-t4.ipynb,45,control,"if ""分"" in value: # 分が含まれる場合",,27
+p0056,SN Cup 2024_Cat-t4.ipynb,45,assignment,"minutes = int(value.replace(""分"", """")) # ""分""を削除して数値化",,51
+p0057,SN Cup 2024_Cat-t4.ipynb,45,code,return minutes * 60,,19
+p0058,SN Cup 2024_Cat-t4.ipynb,45,control,"elif ""秒"" in value: # 秒が含まれる場合",,29
+p0059,SN Cup 2024_Cat-t4.ipynb,45,code,return seconds,,14
+p0060,SN Cup 2024_Cat-t4.ipynb,45,control,"elif isinstance(value, (int, float)): # 数値型の場合、そのまま秒として返す",,57
+p0061,SN Cup 2024_Cat-t4.ipynb,45,code,return value # 数値はfloatのまま返す,,28
+p0062,SN Cup 2024_Cat-t4.ipynb,45,control,else: # それ以外の場合は欠損値として扱う,,24
+p0063,SN Cup 2024_Cat-t4.ipynb,45,comment,DurationOfPitch 列を秒に変換,,22
+p0064,SN Cup 2024_Cat-t4.ipynb,45,assignment,"all_df[""DurationOfPitch_2""] = all_df[""DurationOfPitch""].apply(convert_to_seconds)",,81
+p0065,SN Cup 2024_Cat-t4.ipynb,45,comment,欠損値を埋める（必要に応じて）,,15
+p0066,SN Cup 2024_Cat-t4.ipynb,45,comment,中央値で補完,,6
+p0067,SN Cup 2024_Cat-t4.ipynb,45,comment,Occupationごとの平均値で補完,,19
+p0068,SN Cup 2024_Cat-t4.ipynb,45,assignment,"all_df[""DurationOfPitch_2""] = all_df.groupby(""Occupation"")[""DurationOfPitch_2""].transform(",,90
+p0069,SN Cup 2024_Cat-t4.ipynb,45,code,lambda x: x.fillna(x.mean()),,28
+p0070,SN Cup 2024_Cat-t4.ipynb,45,assignment,"all_df[""DurationOfPitch_2""] = all_df[""DurationOfPitch_2""].astype(np.int16)",,74
+p0071,SN Cup 2024_Cat-t4.ipynb,46,code,"all_df[""DurationOfPitch_2""]",,27
+p0072,SN Cup 2024_Cat-t4.ipynb,48,assignment,"x_min, x_max = 0, 2500 #範囲を設定",,29
+p0073,SN Cup 2024_Cat-t4.ipynb,48,assignment,"plt.figure(figsize=(10, 6))",,27
+p0074,SN Cup 2024_Cat-t4.ipynb,48,visualization,"plt.xlim(x_min, x_max)",,22
+p0075,SN Cup 2024_Cat-t4.ipynb,48,visualization,"plt.xlabel(""DurationOfPitch_2"")",,31
+p0076,SN Cup 2024_Cat-t4.ipynb,48,assignment,"plt.legend([""ProdTaken = 0"", ""ProdTaken = 1""])",,46
+p0077,SN Cup 2024_Cat-t4.ipynb,50,assignment,"plt.hist(duration_data, bins=20, edgecolor=""black"", alpha=0.7)",,62
+p0078,SN Cup 2024_Cat-t4.ipynb,58,comment,Gender列を正規化する関数,,15
+p0079,SN Cup 2024_Cat-t4.ipynb,58,function,def normalize_gender(value):,,28
+p0080,SN Cup 2024_Cat-t4.ipynb,58,control,if pd.isnull(value): # 欠損値はそのまま,,31
+p0081,SN Cup 2024_Cat-t4.ipynb,58,assignment,value = value.strip().upper() # 前後の空白を削除し、大文字化,,46
+p0082,SN Cup 2024_Cat-t4.ipynb,58,assignment,"value = value.replace("" "", """").replace("" "", """") # 全角スペースと半角スペースを削除",,66
+p0083,SN Cup 2024_Cat-t4.ipynb,58,control,"if ""FEMALE"" in value: # 女性を示す文字列を判定",,35
+p0084,SN Cup 2024_Cat-t4.ipynb,58,code,"return ""Female""",,15
+p0085,SN Cup 2024_Cat-t4.ipynb,58,control,"elif ""ＦＥＭＡＬＥ "" in value: # 男性を示す文字列を判定",,38
+p0086,SN Cup 2024_Cat-t4.ipynb,58,code,return value # 元の値をそのまま保持,,25
+p0087,SN Cup 2024_Cat-t4.ipynb,58,comment,Gender列を正規化,,11
+p0088,SN Cup 2024_Cat-t4.ipynb,58,assignment,"all_df[""Gender_2""] = all_df[""Gender""].apply(normalize_gender)",,61
+p0089,SN Cup 2024_Cat-t4.ipynb,59,assignment,"all_df[ ""Gender_2""].value_counts(dropna=False)",,46
+p0090,SN Cup 2024_Cat-t4.ipynb,60,comment,カテゴリ型に変換,,8
+p0091,SN Cup 2024_Cat-t4.ipynb,62,comment,ProductPitched列を正規化する関数,,23
+p0092,SN Cup 2024_Cat-t4.ipynb,62,function,def normalize_product(value):,,29
+p0093,SN Cup 2024_Cat-t4.ipynb,62,assignment,"value = value.strip().lower().replace(""|"", """").replace(""@"", """") # 前後の空白を削除し、小文字化 + 特殊文字削除",,89
+p0094,SN Cup 2024_Cat-t4.ipynb,62,control,"if value.startswith((""b"", ""β"",""в"",""𐊡"")):",,40
+p0095,SN Cup 2024_Cat-t4.ipynb,62,control,"elif value.startswith((""d"", ""𝙳"",""ᗞ"",""ꭰ"")):",,42
+p0096,SN Cup 2024_Cat-t4.ipynb,62,control,"elif value.startswith((""su"", ""ꓢu"",""ѕu"",""ｓu"",""per"",""er"",""տuper deluxe"")):",,72
+p0097,SN Cup 2024_Cat-t4.ipynb,62,control,"elif value.startswith((""k"", ""K"")):",,34
+p0098,SN Cup 2024_Cat-t4.ipynb,62,code,return value # その他はそのまま返す,,25
+p0099,SN Cup 2024_Cat-t4.ipynb,62,comment,ProductPitched列を正規化,,19
+p0100,SN Cup 2024_Cat-t4.ipynb,62,assignment,"all_df[""ProductPitched_2""] = all_df[""ProductPitched""].apply(normalize_product)",,78
+p0101,SN Cup 2024_Cat-t4.ipynb,63,comment,欠損値も含めてカテゴリごとの頻度を確認,,19
+p0102,SN Cup 2024_Cat-t4.ipynb,63,assignment,"value_counts_with_nan = all_df[""ProductPitched_2""].value_counts(dropna=False)",,77
+p0103,SN Cup 2024_Cat-t4.ipynb,63,comment,欠損値も含めた分布を可視化,,13
+p0104,SN Cup 2024_Cat-t4.ipynb,63,assignment,"sns.countplot(data=all_df, x=""ProductPitched_2"", order=value_counts_with_nan.index)",,83
+p0105,SN Cup 2024_Cat-t4.ipynb,63,assignment,"plt.title(""Distribution of ProductPitched (including NaN)"", fontsize=14)",,72
+p0106,SN Cup 2024_Cat-t4.ipynb,63,assignment,"plt.xlabel(""Product"", fontsize=12)",,34
+p0107,SN Cup 2024_Cat-t4.ipynb,63,assignment,"plt.ylabel(""Count"", fontsize=12)",,32
+p0108,SN Cup 2024_Cat-t4.ipynb,63,assignment,plt.xticks(rotation=45),,23
+p0109,SN Cup 2024_Cat-t4.ipynb,64,comment,クロス集計を作成（インデックスごとに正規化）,,22
+p0110,SN Cup 2024_Cat-t4.ipynb,65,comment,指定した変換ルールを辞書として定義,,17
+p0111,SN Cup 2024_Cat-t4.ipynb,71,code,"all_df[""NumberOfTrips""].isnull().sum()",,38
+p0112,SN Cup 2024_Cat-t4.ipynb,72,comment,NumberOfTripsを正規化する関数,,21
+p0113,SN Cup 2024_Cat-t4.ipynb,72,function,def normalize_trips(value):,,27
+p0114,SN Cup 2024_Cat-t4.ipynb,72,assignment,value = value.strip() # 前後の空白を削除,,32
+p0115,SN Cup 2024_Cat-t4.ipynb,72,comment,特定の表記を数値に変換,,11
+p0116,SN Cup 2024_Cat-t4.ipynb,72,control,"if ""半年に1回"" in value:",,20
+p0117,SN Cup 2024_Cat-t4.ipynb,72,code,return 2 # 半年に1回を2,,18
+p0118,SN Cup 2024_Cat-t4.ipynb,72,control,"elif ""四半期に1回"" in value:",,23
+p0119,SN Cup 2024_Cat-t4.ipynb,72,code,return 4 # 四半期に1回を4,,19
+p0120,SN Cup 2024_Cat-t4.ipynb,72,comment,"""年に1回"" や他の類似表現から数字を抽出",,21
+p0121,SN Cup 2024_Cat-t4.ipynb,72,assignment,"numeric_match = re.search(r'\d+', value)",,40
+p0122,SN Cup 2024_Cat-t4.ipynb,72,control,if numeric_match:,,17
+p0123,SN Cup 2024_Cat-t4.ipynb,72,code,return float(numeric_match.group()),,35
+p0124,SN Cup 2024_Cat-t4.ipynb,72,comment,数字以外や特定条件に該当しない場合,,17
+p0125,SN Cup 2024_Cat-t4.ipynb,72,comment,NumberOfTrips列を正規化,,18
+p0126,SN Cup 2024_Cat-t4.ipynb,72,assignment,"all_df[""NumberOfTrips_2""] = all_df[""NumberOfTrips""].apply(normalize_trips)",,74
+p0127,SN Cup 2024_Cat-t4.ipynb,76,assignment,"all_df[""NumberOfTrips_2""] = all_df[""NumberOfTrips_2""].fillna(0)",,63
+p0128,SN Cup 2024_Cat-t4.ipynb,78,code,"all_df[""Designation""].iloc[:train_len]",,38
+p0129,SN Cup 2024_Cat-t4.ipynb,80,import,import unicodedata,,18
+p0130,SN Cup 2024_Cat-t4.ipynb,80,import,import jaconv,,13
+p0131,SN Cup 2024_Cat-t4.ipynb,80,comment,全角→半角変換関数,,9
+p0132,SN Cup 2024_Cat-t4.ipynb,80,function,def combined_to_hankaku(value):,,31
+p0133,SN Cup 2024_Cat-t4.ipynb,80,assignment,"value = unicodedata.normalize(""NFKC"", value) # Unicode正規化",,57
+p0134,SN Cup 2024_Cat-t4.ipynb,80,assignment,"value = jaconv.z2h(value, kana=False, digit=True, ascii=True) # jaconvで追加変換",,75
+p0135,SN Cup 2024_Cat-t4.ipynb,80,comment,Designation列を全角→半角に変換,,21
+p0136,SN Cup 2024_Cat-t4.ipynb,80,assignment,"all_df[""Designation_2""] = all_df[""Designation""].apply(combined_to_hankaku)",,74
+p0137,SN Cup 2024_Cat-t4.ipynb,81,assignment,cyrillic_to_latin = str.maketrans({,,35
+p0138,SN Cup 2024_Cat-t4.ipynb,81,comment,Designation_2 列を正規化,,19
+p0139,SN Cup 2024_Cat-t4.ipynb,82,comment,値を置き換える,,7
+p0140,SN Cup 2024_Cat-t4.ipynb,82,assignment,"all_df[""Designation_2""] = all_df[""Designation_2""].replace(""VP"", ""AVP"")",,70
+p0141,SN Cup 2024_Cat-t4.ipynb,87,comment,数字部分のみを抽出する関数,,13
+p0142,SN Cup 2024_Cat-t4.ipynb,87,assignment,"match = re.search(r""\d+(\.\d+)?"", value) # 数字部分を抽出",,50
+p0143,SN Cup 2024_Cat-t4.ipynb,87,code,return float(match.group()) * 10000 if match else None # 数値に10000を掛ける,,69
+p0144,SN Cup 2024_Cat-t4.ipynb,87,code,return float(match.group()) if match else None # 数値をそのまま返す,,58
+p0145,SN Cup 2024_Cat-t4.ipynb,87,comment,MonthlyIncome列を変換,,17
+p0146,SN Cup 2024_Cat-t4.ipynb,89,comment,職業ごとの平均所得を計算,,12
+p0147,SN Cup 2024_Cat-t4.ipynb,89,assignment,avg_income = all_df.groupby('Age')['MonthlyIncome_2'].mean(),,60
+p0148,SN Cup 2024_Cat-t4.ipynb,89,assignment,"avg_income.plot(kind='bar', figsize=(8, 6))",,43
+p0149,SN Cup 2024_Cat-t4.ipynb,89,visualization,plt.title('Average Monthly Income by Occupation'),,49
+p0150,SN Cup 2024_Cat-t4.ipynb,89,visualization,plt.xlabel('Age'),,17
+p0151,SN Cup 2024_Cat-t4.ipynb,89,visualization,plt.ylabel('Monthly Income'),,28
+p0152,SN Cup 2024_Cat-t4.ipynb,90,assignment,"all_df['MonthlyIncome_2'].fillna(all_df['MonthlyIncome_2'].median(), inplace=True)",,82
+p0153,SN Cup 2024_Cat-t4.ipynb,93,comment,例: 所得を範囲ごとに分割,,13
+p0154,SN Cup 2024_Cat-t4.ipynb,93,comment,四分位数でカテゴリを作成,,12
+p0155,SN Cup 2024_Cat-t4.ipynb,93,assignment,"bins = [100000, 300000, 342075, 400000, 700000] # 四分位数の値を基に範囲を指定",,64
+p0156,SN Cup 2024_Cat-t4.ipynb,93,assignment,"labels = [""Q1 (Low)"", ""Q2 (Medium)"", ""Q3 (High)"", ""Q4 (Very High)""]",,67
+p0157,SN Cup 2024_Cat-t4.ipynb,93,comment,カテゴリ変換,,6
+p0158,SN Cup 2024_Cat-t4.ipynb,95,comment,欠損値を処理しつつ、自然対数を計算,,17
+p0159,SN Cup 2024_Cat-t4.ipynb,99,assignment,"sns.boxplot(data=all_df, x=""ProductPitched_2"", y=""MonthlyIncome_2"")",,67
+p0160,SN Cup 2024_Cat-t4.ipynb,99,assignment,"plt.grid(axis='y', linestyle='--', alpha=0.7)",,45
+p0161,SN Cup 2024_Cat-t4.ipynb,102,function,def process_customer_info(value):,,33
+p0162,SN Cup 2024_Cat-t4.ipynb,102,control,if pd.isnull(value): # 欠損値がある場合,,31
+p0163,SN Cup 2024_Cat-t4.ipynb,102,code,"return {""MaritalStatus"": None, ""CarOwnership"": None, ""Children"": None}",,70
+p0164,SN Cup 2024_Cat-t4.ipynb,102,comment,正規化：空白や区切り記号を統一,,15
+p0165,SN Cup 2024_Cat-t4.ipynb,102,assignment,"value = re.sub(r""[、,／/]"", "","", value) # 区切り記号をカンマに",,50
+p0166,SN Cup 2024_Cat-t4.ipynb,102,assignment,"value = re.sub(r""\s+"", "" "", value) # 空白を統一",,42
+p0167,SN Cup 2024_Cat-t4.ipynb,102,assignment,"value = value.replace("" "", "","") # 全角スペースを半角スペースに",,48
+p0168,SN Cup 2024_Cat-t4.ipynb,102,assignment,"value = value.replace("" "", "","")",,31
+p0169,SN Cup 2024_Cat-t4.ipynb,102,assignment,value = value.strip(),,21
+p0170,SN Cup 2024_Cat-t4.ipynb,102,assignment,"value = value.replace(""こども"", ""子供"").replace(""子供無し"", ""子供なし"")",,58
+p0171,SN Cup 2024_Cat-t4.ipynb,102,assignment,"parts = value.split("","")",,24
+p0172,SN Cup 2024_Cat-t4.ipynb,102,assignment,"info = {""MaritalStatus"": None, ""CarOwnership"": None, ""Children"": None}",,70
+p0173,SN Cup 2024_Cat-t4.ipynb,102,control,for part in parts:,,18
+p0174,SN Cup 2024_Cat-t4.ipynb,102,control,"if ""結婚"" in part or ""独身"" in part or ""離婚"" in part:",,48
+p0175,SN Cup 2024_Cat-t4.ipynb,102,assignment,"info[""MaritalStatus""] = part.strip()",,36
+p0176,SN Cup 2024_Cat-t4.ipynb,102,control,"elif ""車所持"" in part or ""車未所持"" in part:",,37
+p0177,SN Cup 2024_Cat-t4.ipynb,102,control,"elif ""子供"" in part:",,18
+p0178,SN Cup 2024_Cat-t4.ipynb,102,control,"if ""なし"" in part:",,16
+p0179,SN Cup 2024_Cat-t4.ipynb,102,assignment,"info[""Children""] = 0",,20
+p0180,SN Cup 2024_Cat-t4.ipynb,102,assignment,"match = re.search(r""\d+"", part)",,31
+p0181,SN Cup 2024_Cat-t4.ipynb,102,assignment,"info[""Children""] = int(match.group()) if match else 0",,53
+p0182,SN Cup 2024_Cat-t4.ipynb,102,code,return info,,11
+p0183,SN Cup 2024_Cat-t4.ipynb,102,assignment,"processed_data = all_df[""customer_info""].apply(process_customer_info)",,69
+p0184,SN Cup 2024_Cat-t4.ipynb,102,assignment,"all_df = pd.concat([all_df, pd.DataFrame(processed_data.tolist())], axis=1)",,75
+p0185,SN Cup 2024_Cat-t4.ipynb,109,import,from sklearn.experimental import enable_iterative_imputer,,57
+p0186,SN Cup 2024_Cat-t4.ipynb,109,import,from sklearn.impute import IterativeImputer,,43
+p0187,SN Cup 2024_Cat-t4.ipynb,109,comment,カテゴリ型列を数値に変換,,12
+p0188,SN Cup 2024_Cat-t4.ipynb,109,assignment,"all_df[""Designation_Copy""] = all_df[""Designation_2""].copy()",,59
+p0189,SN Cup 2024_Cat-t4.ipynb,109,assignment,label_encoders = {},,19
+p0190,SN Cup 2024_Cat-t4.ipynb,109,control,"for col in [""Designation_Copy"",""Occupation_Copy""]:",,50
+p0191,SN Cup 2024_Cat-t4.ipynb,109,assignment,le = LabelEncoder(),,19
+p0192,SN Cup 2024_Cat-t4.ipynb,109,assignment,all_df[col] = le.fit_transform(all_df[col].astype(str)),,55
+p0193,SN Cup 2024_Cat-t4.ipynb,109,assignment,label_encoders[col] = le,,24
+p0194,SN Cup 2024_Cat-t4.ipynb,109,assignment,imputer = IterativeImputer(random_state=42),,43
+p0195,SN Cup 2024_Cat-t4.ipynb,109,comment,必要な特徴量を選択して補完を実行,,16
+p0196,SN Cup 2024_Cat-t4.ipynb,109,comment,他の特徴量も Age の補完に役立てるため、関連するカラムを含めて処理,,35
+p0197,SN Cup 2024_Cat-t4.ipynb,109,assignment,"imputed_data = pd.DataFrame(imputer.fit_transform(all_df[features]), columns=features)",,86
+p0198,SN Cup 2024_Cat-t4.ipynb,109,comment,補完された Age を元のデータフレームに戻す,,23
+p0199,SN Cup 2024_Cat-t4.ipynb,109,assignment,"all_df[""Age""] = imputed_data[""Age""]",,35
+p0200,SN Cup 2024_Cat-t4.ipynb,110,assignment,"all_df['Age'].hist(bins=30, edgecolor='black', color='skyblue')",,63
+p0201,SN Cup 2024_Cat-t4.ipynb,110,assignment,"plt.title('Age Distribution', fontsize=16)",,42
+p0202,SN Cup 2024_Cat-t4.ipynb,110,assignment,"plt.xlabel('Age', fontsize=14)",,30
+p0203,SN Cup 2024_Cat-t4.ipynb,110,assignment,"plt.ylabel('Frequency', fontsize=14)",,36
+p0204,SN Cup 2024_Cat-t4.ipynb,114,assignment,"bins = [10,26,31,35,45,55,80] # 年齢の範囲を指定",,40
+p0205,SN Cup 2024_Cat-t4.ipynb,114,assignment,"labels = ['〜26', '〜31','〜35','〜45','〜55','〜80'] # 各ビンに名前を付ける",,60
+p0206,SN Cup 2024_Cat-t4.ipynb,114,assignment,"all_df['Age_Group'] = pd.cut(all_df['Age'], bins=bins, labels=labels, right=False)",,82
+p0207,SN Cup 2024_Cat-t4.ipynb,116,comment,カラム名とそのデータ型を一覧表示,,16
+p0208,SN Cup 2024_Cat-t4.ipynb,117,assignment,"corr_df = all_df[~all_df[""ProdTaken""].isnull()].reset_index(drop=True)",,70
+p0209,SN Cup 2024_Cat-t4.ipynb,117,code,"""NumberOfTrips_2"",""Passport"",""PitchSatisfactionScore"",""PreferredPropertyStar"",""ProdTaken""]",,90
+p0210,SN Cup 2024_Cat-t4.ipynb,117,assignment,corr_df = corr_df[keep_cols],,28
+p0211,SN Cup 2024_Cat-t4.ipynb,117,comment,数値型に変換したいカラムを指定,,15
+p0212,SN Cup 2024_Cat-t4.ipynb,117,assignment,"convert_to_numeric_cols = [""CityTier"", ""NumberOfTrips_2"",""PreferredPropertyStar""]",,81
+p0213,SN Cup 2024_Cat-t4.ipynb,117,comment,指定したカラムのみ数値型に変換,,15
+p0214,SN Cup 2024_Cat-t4.ipynb,118,comment,corr_dfの相関行列を計算,,15
+p0215,SN Cup 2024_Cat-t4.ipynb,118,assignment,correlation_matrix = corr_df.corr(),,35
+p0216,SN Cup 2024_Cat-t4.ipynb,118,assignment,"sns.heatmap(correlation_matrix, annot=True, fmt="".2f"", cmap=""coolwarm"", cbar=True)",,82
+p0217,SN Cup 2024_Cat-t4.ipynb,119,assignment,"all_df[""Followups_Children""] = all_df[""NumberOfFollowups_2""] * all_df[""Children""]",,81
+p0218,SN Cup 2024_Cat-t4.ipynb,121,comment,CityTier と Occupation を文字列型に変換してから結合,,36
+p0219,SN Cup 2024_Cat-t4.ipynb,122,comment,不要カラムを削除,,8
+p0220,SN Cup 2024_Cat-t4.ipynb,122,assignment,all_df_2 = all_df.drop(columns=drop_cols),,41
+p0221,SN Cup 2024_Cat-t4.ipynb,124,code,"""CarOwnership"",'Duration_Quantile',""Gender_Visitor""",,51
+p0222,SN Cup 2024_Cat-t4.ipynb,124,assignment,"all_df_2 = pd.get_dummies(all_df_2, columns=ohe_cols, dtype=np.int8)",,68
+p0223,SN Cup 2024_Cat-t4.ipynb,127,comment,データフレームに NaN が含まれているか確認,,23
+p0224,SN Cup 2024_Cat-t4.ipynb,128,assignment,all_df_3 = all_df_2,,19
+p0225,SN Cup 2024_Cat-t4.ipynb,129,assignment,"y_train = train[""ProdTaken""]",,28
+p0226,SN Cup 2024_Cat-t4.ipynb,134,import,from typing import List,,23
+p0227,SN Cup 2024_Cat-t4.ipynb,134,function,"def models_predict_proba(x: np.ndarray, models: List) -> np.ndarray:",,68
+p0228,SN Cup 2024_Cat-t4.ipynb,134,code,x (np.ndarray): 入力データ（特徴量）。,,27
+p0229,SN Cup 2024_Cat-t4.ipynb,134,code,models (List): モデルのリスト。各モデルは `predict_proba` メソッドを持つ必要がある。,,58
+p0230,SN Cup 2024_Cat-t4.ipynb,134,code,Returns:,,8
+p0231,SN Cup 2024_Cat-t4.ipynb,134,code,np.ndarray: 各サンプルのアンサンブル予測値（平均化された確率）。,,38
+p0232,SN Cup 2024_Cat-t4.ipynb,134,assignment,preds = [],,10
+p0233,SN Cup 2024_Cat-t4.ipynb,134,control,"for idx, model in enumerate(models):",,36
+p0234,SN Cup 2024_Cat-t4.ipynb,134,comment,各モデルで予測,,7
+p0235,SN Cup 2024_Cat-t4.ipynb,134,assignment,"pred = model.predict_proba(x)[:, 1]",,35
+p0236,SN Cup 2024_Cat-t4.ipynb,134,code,preds.append(pred),,18
+p0237,SN Cup 2024_Cat-t4.ipynb,134,control,except AttributeError as e:,,27
+p0238,SN Cup 2024_Cat-t4.ipynb,134,comment,アンサンブル（予測の平均化）,,14
+p0239,SN Cup 2024_Cat-t4.ipynb,134,assignment,preds = np.array(preds),,23
+p0240,SN Cup 2024_Cat-t4.ipynb,134,assignment,"preds = np.mean(preds, axis=0)",,30
+p0241,SN Cup 2024_Cat-t4.ipynb,134,code,return preds,,12
+p0242,SN Cup 2024_Cat-t4.ipynb,135,code,"""boosting_type"":""gbdt"",",,23
+p0243,SN Cup 2024_Cat-t4.ipynb,135,code,"""learning_rate"": 0.8,",,21
+p0244,SN Cup 2024_Cat-t4.ipynb,135,code,"'max_depth': 1, # 例: 最大深さ6に制限",,29
+p0245,SN Cup 2024_Cat-t4.ipynb,136,code,"'iterations': 1000,",,19
+p0246,SN Cup 2024_Cat-t4.ipynb,138,assignment,cat_cols =X_train.select_dtypes(exclude=np.number).columns.tolist(),,67
+p0247,SN Cup 2024_Cat-t4.ipynb,139,code,"""n_estimators"": 1000, # 注意: DMatrixでは`n_estimators`は使用しません",,58
+p0248,SN Cup 2024_Cat-t4.ipynb,140,import,from sklearn.tree import DecisionTreeClassifier,,47
+p0249,SN Cup 2024_Cat-t4.ipynb,140,import,from sklearn.metrics import roc_auc_score,,41
+p0250,SN Cup 2024_Cat-t4.ipynb,140,import,from sklearn.model_selection import StratifiedKFold,,51
+p0251,SN Cup 2024_Cat-t4.ipynb,140,assignment,"model_no = 0 # 0: LGBM, 1: CatBoost, 2: XGBoost",,47
+p0252,SN Cup 2024_Cat-t4.ipynb,140,assignment,n_splits = 15,,13
+p0253,SN Cup 2024_Cat-t4.ipynb,140,assignment,"cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=123)",,71
+p0254,SN Cup 2024_Cat-t4.ipynb,140,assignment,imp = pd.DataFrame(),,20
+p0255,SN Cup 2024_Cat-t4.ipynb,140,control,"for nfold, (train_idx, val_idx) in enumerate(cv.split(X_train, y_train)):",,73
+p0256,SN Cup 2024_Cat-t4.ipynb,140,assignment,"x_tr, y_tr = X_train.iloc[train_idx], y_train.iloc[train_idx]",,61
+p0257,SN Cup 2024_Cat-t4.ipynb,140,assignment,"x_va, y_va = X_train.iloc[val_idx], y_train.iloc[val_idx]",,57
+p0258,SN Cup 2024_Cat-t4.ipynb,140,control,if model_no == 0: # LightGBM,,28
+p0259,SN Cup 2024_Cat-t4.ipynb,140,assignment,model = lgb.LGBMClassifier(**params),,36
+p0260,SN Cup 2024_Cat-t4.ipynb,140,code,model.fit(,,10
+p0261,SN Cup 2024_Cat-t4.ipynb,140,assignment,"eval_set=[(x_tr, y_tr), (x_va, y_va)],",,38
+p0262,SN Cup 2024_Cat-t4.ipynb,140,assignment,"lgb.early_stopping(stopping_rounds=100, verbose=True),",,54
+p0263,SN Cup 2024_Cat-t4.ipynb,140,code,"lgb.log_evaluation(0),",,22
+p0264,SN Cup 2024_Cat-t4.ipynb,140,control,if model_no == 1: # CatBoost,,28
+p0265,SN Cup 2024_Cat-t4.ipynb,140,assignment,model = CatBoostClassifier(**cat_params),,40
+p0266,SN Cup 2024_Cat-t4.ipynb,140,assignment,"train_pool = Pool(x_tr, y_tr, cat_features=cat_cols)",,52
+p0267,SN Cup 2024_Cat-t4.ipynb,140,assignment,"val_pool = Pool(x_va, y_va, cat_features=cat_cols)",,50
+p0268,SN Cup 2024_Cat-t4.ipynb,140,code,"train_pool,",,11
+p0269,SN Cup 2024_Cat-t4.ipynb,140,assignment,"eval_set=val_pool,",,18
+p0270,SN Cup 2024_Cat-t4.ipynb,140,assignment,"early_stopping_rounds=100,",,26
+p0271,SN Cup 2024_Cat-t4.ipynb,140,assignment,"use_best_model=True,",,20
+p0272,SN Cup 2024_Cat-t4.ipynb,140,control,elif model_no == 2: # XGBoost,,29
+p0273,SN Cup 2024_Cat-t4.ipynb,140,assignment,model = XGBClassifier(**xgb_params),,35
+p0274,SN Cup 2024_Cat-t4.ipynb,140,assignment,"eval_set=[(x_va, y_va)], # 検証データを指定",,35
+p0275,SN Cup 2024_Cat-t4.ipynb,140,assignment,"verbose=False, # ログを抑制",,22
+p0276,SN Cup 2024_Cat-t4.ipynb,140,comment,予測（DecisionTree は predict_proba が必要）,,36
+p0277,SN Cup 2024_Cat-t4.ipynb,140,assignment,"y_tr_pred = model.predict_proba(x_tr)[:, 1]",,43
+p0278,SN Cup 2024_Cat-t4.ipynb,140,assignment,"y_va_pred = model.predict_proba(x_va)[:, 1]",,43
+p0279,SN Cup 2024_Cat-t4.ipynb,140,assignment,"metric_tr = roc_auc_score(y_tr, y_tr_pred)",,42
+p0280,SN Cup 2024_Cat-t4.ipynb,140,assignment,"metric_va = roc_auc_score(y_va, y_va_pred)",,42
+p0281,SN Cup 2024_Cat-t4.ipynb,140,code,"metrics.append([nfold, metric_tr, metric_va])",,45
+p0282,SN Cup 2024_Cat-t4.ipynb,140,code,models.append(model),,20
+p0283,SN Cup 2024_Cat-t4.ipynb,140,assignment,feature_importances = model.feature_importances_,,48
+p0284,SN Cup 2024_Cat-t4.ipynb,140,assignment,_imp = pd.DataFrame({,,21
+p0285,SN Cup 2024_Cat-t4.ipynb,140,code,"""col"": X_train.columns,",,23
+p0286,SN Cup 2024_Cat-t4.ipynb,140,code,"""imp"": feature_importances,",,27
+p0287,SN Cup 2024_Cat-t4.ipynb,140,code,"""nfold"": nfold",,14
+p0288,SN Cup 2024_Cat-t4.ipynb,140,assignment,"imp = pd.concat([imp, _imp], axis=0, ignore_index=True)",,55
+p0289,SN Cup 2024_Cat-t4.ipynb,142,assignment,metrics = np.array(metrics),,27
+p0290,SN Cup 2024_Cat-t4.ipynb,142,code,"metrics[:,1].mean(), metrics[:,1].std(),",,40
+p0291,SN Cup 2024_Cat-t4.ipynb,142,code,"metrics[:,2].mean(), metrics[:,2].std())",,40
+p0292,SN Cup 2024_Cat-t4.ipynb,145,assignment,"imp_df =imp.groupby(""col"") [""imp""].agg([""mean"",""std""])",,54
+p0293,SN Cup 2024_Cat-t4.ipynb,145,assignment,"imp_df.columns = [""imp"", ""imp_std""]",,35
+p0294,SN Cup 2024_Cat-t4.ipynb,145,assignment,"imp_df.sort_values(by=""imp"",ascending=False)",,44
+p0295,SN Cup 2024_Cat-t4.ipynb,146,assignment,"y_pred_proba = models_predict_proba(X_train, models)",,52
+p0296,SN Cup 2024_Cat-t4.ipynb,147,import,from sklearn.metrics import roc_curve,,37
+p0297,SN Cup 2024_Cat-t4.ipynb,147,assignment,"fpr,tpr,_= roc_curve(y_train,y_pred_proba)",,42
+p0298,SN Cup 2024_Cat-t4.ipynb,147,visualization,"plt.plot([0,1],[0,1],""k--"")",,27
+p0299,SN Cup 2024_Cat-t4.ipynb,147,assignment,"plt.plot(fpr,tpr,color=""r"")",,27
+p0300,SN Cup 2024_Cat-t4.ipynb,153,assignment,"y_test_pred = models_predict_proba(x_test,models)",,49
+p0301,★SMBC GREEN_t12.ipynb,1,explanation,電力価格の予測にチャレンジしよう,,16
+p0302,★SMBC GREEN_t12.ipynb,6,import,from sklearn.model_selection import TimeSeriesSplit,,51
+p0303,★SMBC GREEN_t12.ipynb,6,import,from sklearn.metrics import mean_squared_error,,46
+p0304,★SMBC GREEN_t12.ipynb,6,import,from sklearn.preprocessing import LabelEncoder,,46
+p0305,★SMBC GREEN_t12.ipynb,6,import,from tensorflow.keras.models import Sequential,,46
+p0306,★SMBC GREEN_t12.ipynb,6,import,"from tensorflow.keras.layers import LSTM, Dense",,47
+p0307,★SMBC GREEN_t12.ipynb,6,import,from tensorflow.keras.callbacks import EarlyStopping,,52
+p0308,★SMBC GREEN_t12.ipynb,6,import,import time,,11
+p0309,★SMBC GREEN_t12.ipynb,6,import,import japanize_matplotlib,,26
+p0310,★SMBC GREEN_t12.ipynb,7,assignment,start = time.time(),,19
+p0311,★SMBC GREEN_t12.ipynb,9,code,"pd.set_option('display.max_rows', 100)",,38
+p0312,★SMBC GREEN_t12.ipynb,14,code,train.isnull().sum()[train.isnull().sum() > 0],,46
+p0313,★SMBC GREEN_t12.ipynb,16,comment,object型のカラムを抽出,,14
+p0314,★SMBC GREEN_t12.ipynb,16,assignment,object_cols = train.select_dtypes(include='object').columns.tolist(),,68
+p0315,★SMBC GREEN_t12.ipynb,17,code,"train[""valencia_weather_main""].value_counts()",,45
+p0316,★SMBC GREEN_t12.ipynb,19,assignment,"train[""is_train""] = True",,24
+p0317,★SMBC GREEN_t12.ipynb,19,assignment,"test[""is_train""] = False",,24
+p0318,★SMBC GREEN_t12.ipynb,19,assignment,"test[""price_actual""] = np.nan # test に目的変数のダミー列を追加",,50
+p0319,★SMBC GREEN_t12.ipynb,19,comment,結合（インデックスをリセットしておくと安全）,,22
+p0320,★SMBC GREEN_t12.ipynb,19,assignment,"all_df = pd.concat([train, test], axis=0).reset_index(drop=True)",,64
+p0321,★SMBC GREEN_t12.ipynb,20,comment,time列をdatetime型に（すでにされていれば不要）,,29
+p0322,★SMBC GREEN_t12.ipynb,20,assignment,"train[""time""] = pd.to_datetime(train[""time""], utc=True)",,55
+p0323,★SMBC GREEN_t12.ipynb,20,comment,年と年内日数を抽出,,9
+p0324,★SMBC GREEN_t12.ipynb,20,assignment,"train[""year""] = train[""time""].dt.year",,37
+p0325,★SMBC GREEN_t12.ipynb,20,assignment,"train[""dayofyear""] = train[""time""].dt.dayofyear",,47
+p0326,★SMBC GREEN_t12.ipynb,22,assignment,"cities = [""valencia"", ""madrid"",""bilbao"", ""barcelona"", ""seville""] #",,66
+p0327,★SMBC GREEN_t12.ipynb,24,assignment,"plt.hist(train[""price_actual""], bins=100)",,41
+p0328,★SMBC GREEN_t12.ipynb,26,control,if show == 1:,,13
+p0329,★SMBC GREEN_t12.ipynb,26,visualization,"plt.plot(train[""time""], train[""price_actual""])",,46
+p0330,★SMBC GREEN_t12.ipynb,26,visualization,plt.grid(True),,14
+p0331,★SMBC GREEN_t12.ipynb,27,control,"for year in sorted(train[""year""].unique()):",,43
+p0332,★SMBC GREEN_t12.ipynb,27,assignment,"subset = train[train[""year""] == year]",,37
+p0333,★SMBC GREEN_t12.ipynb,27,assignment,"plt.plot(subset[""dayofyear""], subset[""price_actual""], label=f""{year}"", alpha=0.7)",,81
+p0334,★SMBC GREEN_t12.ipynb,27,visualization,plt.legend(),,12
+p0335,★SMBC GREEN_t12.ipynb,28,assignment,"train_daily = train.groupby([""year"", ""dayofyear""])[""price_actual""].mean().reset_index()",,87
+p0336,★SMBC GREEN_t12.ipynb,28,assignment,"subset = train_daily[train_daily[""year""] == year]",,49
+p0337,★SMBC GREEN_t12.ipynb,28,assignment,"plt.plot(subset[""dayofyear""], subset[""price_actual""], label=str(year), alpha=0.7)",,81
+p0338,★SMBC GREEN_t12.ipynb,29,code,"train[""price_actual""].hist()",,28
+p0339,★SMBC GREEN_t12.ipynb,30,comment,行ごとに都市を推定してcity列を追加,,19
+p0340,★SMBC GREEN_t12.ipynb,30,comment,訓練データで都市平均を出す,,13
+p0341,★SMBC GREEN_t12.ipynb,31,comment,過去の価格から計算された移動平均とIQRを使う,,23
+p0342,★SMBC GREEN_t12.ipynb,34,comment,移動平均・標準偏差（24時間）,,15
+p0343,★SMBC GREEN_t12.ipynb,38,control,if spike == 1:,,14
+p0344,★SMBC GREEN_t12.ipynb,38,comment,スパイクデータの抽出,,10
+p0345,★SMBC GREEN_t12.ipynb,38,assignment,"spike_df = all_df[all_df[""price_spike""] == 1]",,45
+p0346,★SMBC GREEN_t12.ipynb,38,control,if not spike_df.empty:,,22
+p0347,★SMBC GREEN_t12.ipynb,38,visualization,plt.scatter(,,12
+p0348,★SMBC GREEN_t12.ipynb,38,code,"spike_df[""time""],",,17
+p0349,★SMBC GREEN_t12.ipynb,38,assignment,"color=""red"",",,12
+p0350,★SMBC GREEN_t12.ipynb,38,assignment,"edgecolors='black',",,19
+p0351,★SMBC GREEN_t12.ipynb,38,assignment,"s=30, # ←サイズを大きく",,16
+p0352,★SMBC GREEN_t12.ipynb,38,visualization,plt.tight_layout(),,18
+p0353,★SMBC GREEN_t12.ipynb,40,comment,特徴量追加前のカラムを記録,,13
+p0354,★SMBC GREEN_t12.ipynb,40,assignment,before_day_cols = set(all_df.columns),,37
+p0355,★SMBC GREEN_t12.ipynb,41,comment,日時カラムをdatetime型に変換（すでに変換済みであれば不要）,,33
+p0356,★SMBC GREEN_t12.ipynb,41,comment,時間特徴量の作成,,8
+p0357,★SMBC GREEN_t12.ipynb,41,assignment,"all_df[""hour""] = all_df[""time""].dt.hour # 時（0〜23）",,49
+p0358,★SMBC GREEN_t12.ipynb,41,assignment,"all_df[""dayofweek""] = all_df[""time""].dt.dayofweek # 曜日（0=月, ..., 6=日）",,69
+p0359,★SMBC GREEN_t12.ipynb,41,assignment,"all_df[""day""] = all_df[""time""].dt.day # 月内の日（1〜31）",,50
+p0360,★SMBC GREEN_t12.ipynb,41,assignment,"all_df[""month""] = all_df[""time""].dt.month # 月（1〜12）",,51
+p0361,★SMBC GREEN_t12.ipynb,41,assignment,"all_df[""week""] = all_df[""time""].dt.isocalendar().week # 週番号（1〜52）",,65
+p0362,★SMBC GREEN_t12.ipynb,41,assignment,"all_df[""quarter""] = all_df[""time""].dt.quarter # 四半期（1〜4）",,56
+p0363,★SMBC GREEN_t12.ipynb,41,assignment,"all_df[""is_weekend""] = all_df[""dayofweek""] >= 5 # 週末フラグ（True/False）",,67
+p0364,★SMBC GREEN_t12.ipynb,41,assignment,"all_df[""hour_sin""] = np.sin(2 * np.pi * all_df[""hour""] / 24) # 時刻の周期性（正弦）",,73
+p0365,★SMBC GREEN_t12.ipynb,41,assignment,"all_df[""hour_cos""] = np.cos(2 * np.pi * all_df[""hour""] / 24) # 時刻の周期性（余弦）",,73
+p0366,★SMBC GREEN_t12.ipynb,41,assignment,"all_df[""is_winter""] = all_df[""month""].isin([12, 1, 2]) #夏",,57
+p0367,★SMBC GREEN_t12.ipynb,41,assignment,"all_df[""is_summer""] = all_df[""month""].isin([6, 7, 8]) #冬",,56
+p0368,★SMBC GREEN_t12.ipynb,42,comment,まず年の列を作る,,8
+p0369,★SMBC GREEN_t12.ipynb,42,comment,年ごとのダミー変数に変換,,12
+p0370,★SMBC GREEN_t12.ipynb,42,assignment,"year_dummies = pd.get_dummies(all_df['year'], prefix='year', drop_first=True)",,77
+p0371,★SMBC GREEN_t12.ipynb,42,comment,元のデータに結合,,8
+p0372,★SMBC GREEN_t12.ipynb,42,assignment,"all_df = pd.concat([all_df, year_dummies], axis=1)",,50
+p0373,★SMBC GREEN_t12.ipynb,43,assignment,"all_df = all_df.drop(columns=[""year""], errors=""ignore"")",,55
+p0374,★SMBC GREEN_t12.ipynb,46,import,import holidays,,15
+p0375,★SMBC GREEN_t12.ipynb,46,assignment,"years = all_df[""time""].dt.year.unique()",,39
+p0376,★SMBC GREEN_t12.ipynb,46,assignment,"es_holidays = holidays.country_holidays('ES', years=years)",,58
+p0377,★SMBC GREEN_t12.ipynb,46,assignment,"all_df[""is_holiday""] = all_df[""time""].dt.date.isin(es_holidays)",,63
+p0378,★SMBC GREEN_t12.ipynb,46,assignment,"all_df[""is_weekend""] = all_df[""time""].dt.dayofweek >= 5 # 土日",,60
+p0379,★SMBC GREEN_t12.ipynb,46,assignment,"all_df[""holiday_or_weekend""] = all_df[""is_holiday""] | all_df[""is_weekend""]",,74
+p0380,★SMBC GREEN_t12.ipynb,46,import,from itertools import groupby,,29
+p0381,★SMBC GREEN_t12.ipynb,46,assignment,"is_holiday_or_weekend = all_df[""holiday_or_weekend""].astype(int).values",,71
+p0382,★SMBC GREEN_t12.ipynb,46,assignment,"連休フラグ = np.zeros(len(all_df), dtype=bool)",,41
+p0383,★SMBC GREEN_t12.ipynb,46,comment,グループごとに連続長をチェック,,15
+p0384,★SMBC GREEN_t12.ipynb,46,control,while i < len(is_holiday_or_weekend):,,37
+p0385,★SMBC GREEN_t12.ipynb,46,control,if is_holiday_or_weekend[i] == 1:,,33
+p0386,★SMBC GREEN_t12.ipynb,46,assignment,start = i,,9
+p0387,★SMBC GREEN_t12.ipynb,46,control,while i + 1 < len(is_holiday_or_weekend) and is_holiday_or_weekend[i + 1] == 1:,,79
+p0388,★SMBC GREEN_t12.ipynb,46,assignment,i += 1,,6
+p0389,★SMBC GREEN_t12.ipynb,46,assignment,length = i - start + 1,,22
+p0390,★SMBC GREEN_t12.ipynb,46,control,if length >= 2:,,15
+p0391,★SMBC GREEN_t12.ipynb,46,assignment,連休フラグ[start:i+1] = True,,23
+p0392,★SMBC GREEN_t12.ipynb,46,assignment,"all_df[""is_long_holiday""] = 連休フラグ",,33
+p0393,★SMBC GREEN_t12.ipynb,48,comment,時系列に沿ってソート,,10
+p0394,★SMBC GREEN_t12.ipynb,48,comment,price_actual が nan の場合（testデータなど）はそのまま残る,,40
+p0395,★SMBC GREEN_t12.ipynb,48,comment,差分も入れるとより効果的（移動平均との差を見ることで、上昇・下降トレンドを把握可能）,,42
+p0396,★SMBC GREEN_t12.ipynb,48,comment,price_actual と MA336 の乖離（前日までの平均との差）,,36
+p0397,★SMBC GREEN_t12.ipynb,50,comment,曜日周期性のサイン波変換（週単位の周期）,,20
+p0398,★SMBC GREEN_t12.ipynb,51,code,"""is_holiday"",""is_before_holiday"",""is_after_holiday"",""is_winter"",""is_summer"",]",,77
+p0399,★SMBC GREEN_t12.ipynb,52,comment,特徴量追加後のカラムとの差分をリストに格納,,21
+p0400,★SMBC GREEN_t12.ipynb,52,assignment,day_features = sorted(list(after_day_cols - before_day_cols)),,61
+p0401,★SMBC GREEN_t12.ipynb,56,comment,欠損処理対象カラム,,9
+p0402,★SMBC GREEN_t12.ipynb,56,comment,欠損補完とフラグの追加,,11
+p0403,★SMBC GREEN_t12.ipynb,56,comment,欠損フラグ（モデル入力用）,,13
+p0404,★SMBC GREEN_t12.ipynb,56,comment,時系列順に前後補完（先に時刻でsortされている前提）,,27
+p0405,★SMBC GREEN_t12.ipynb,56,comment,補完後に残る欠損があれば、全体平均で補完（最終手段）,,26
+p0406,★SMBC GREEN_t12.ipynb,56,comment,月ごとの平均値で補完（季節性を考慮）,,18
+p0407,★SMBC GREEN_t12.ipynb,56,control,for col in generation_cols:,,27
+p0408,★SMBC GREEN_t12.ipynb,56,assignment,"monthly_avg = all_df.groupby(all_df[""time""].dt.month)[col].transform(""mean"")",,76
+p0409,★SMBC GREEN_t12.ipynb,56,assignment,all_df[col] = all_df[col].fillna(monthly_avg),,45
+p0410,★SMBC GREEN_t12.ipynb,56,comment,移動平均（24時間）で補完,,13
+p0411,★SMBC GREEN_t12.ipynb,56,comment,週ごとの平均値で補完（週単位の季節性を考慮）,,22
+p0412,★SMBC GREEN_t12.ipynb,57,comment,未来値を使わない前方補完のみ,,14
+p0413,★SMBC GREEN_t12.ipynb,57,assignment,"all_df[""total_load_actual""] = all_df[""total_load_actual""].fillna(method=""ffill"")",,80
+p0414,★SMBC GREEN_t12.ipynb,59,code,"""generation_biomass"",""generation_other_renewable""]",,50
+p0415,★SMBC GREEN_t12.ipynb,59,assignment,"all_df[""renewable_total""] = all_df[renewables].sum(axis=1)",,58
+p0416,★SMBC GREEN_t12.ipynb,59,assignment,"all_df[""load_gap""] = all_df[""generation_total""] - all_df[""total_load_actual""]",,77
+p0417,★SMBC GREEN_t12.ipynb,59,assignment,"all_df.drop(columns=[""renewable_total""], inplace=True)",,54
+p0418,★SMBC GREEN_t12.ipynb,60,comment,ヒートマップからの特徴量,,12
+p0419,★SMBC GREEN_t12.ipynb,60,comment,④ 対数変換（スケーリングと非線形性の補完）,,22
+p0420,★SMBC GREEN_t12.ipynb,64,comment,曜日ごとの平均電力需要を計算,,14
+p0421,★SMBC GREEN_t12.ipynb,64,comment,相対需要（今の需要が、その曜日の平均と比べて高い or 低い）,,31
+p0422,★SMBC GREEN_t12.ipynb,67,comment,欠損を除いたデータの抽出（必要に応じて）,,20
+p0423,★SMBC GREEN_t12.ipynb,67,assignment,data = [all_df[col].dropna() for col in generation_cols],,56
+p0424,★SMBC GREEN_t12.ipynb,67,assignment,"plt.boxplot(data, vert=False, patch_artist=True, labels=generation_cols)",,72
+p0425,★SMBC GREEN_t12.ipynb,70,assignment,generation_features = sorted(list(after_cols - before_cols)),,60
+p0426,★SMBC GREEN_t12.ipynb,72,assignment,object_cols = all_df[generation_features].select_dtypes(include='object').columns.tolist(),,90
+p0427,★SMBC GREEN_t12.ipynb,76,control,for city in cities:,,19
+p0428,★SMBC GREEN_t12.ipynb,76,control,"if f""{city}_temp_max"" in all_df.columns and f""{city}_temp_min"" in all_df.columns:",,81
+p0429,★SMBC GREEN_t12.ipynb,76,assignment,"all_df[f""{city}_temp_range""] = all_df[f""{city}_temp_max""] - all_df[f""{city}_temp_min""]",,86
+p0430,★SMBC GREEN_t12.ipynb,76,control,"if f""{city}_temp"" in all_df.columns:",,36
+p0431,★SMBC GREEN_t12.ipynb,76,code,"temp_cols.append(f""{city}_temp"")",,32
+p0432,★SMBC GREEN_t12.ipynb,76,assignment,"wind_speed = all_df[f""{city}_wind_speed""]",,41
+p0433,★SMBC GREEN_t12.ipynb,76,assignment,"wind_deg = np.deg2rad(all_df[f""{city}_wind_deg""])",,49
+p0434,★SMBC GREEN_t12.ipynb,76,assignment,"all_df[f""{city}_wind_u""] = wind_speed * np.cos(wind_deg)",,56
+p0435,★SMBC GREEN_t12.ipynb,76,assignment,"all_df[f""{city}_wind_v""] = wind_speed * np.sin(wind_deg)",,56
+p0436,★SMBC GREEN_t12.ipynb,76,comment,雨（rain_1h）→フラグ + ラグ + カテゴリ化,,27
+p0437,★SMBC GREEN_t12.ipynb,76,assignment,"rain_col = f""{city}_rain_1h""",,28
+p0438,★SMBC GREEN_t12.ipynb,76,control,if rain_col in all_df.columns:,,30
+p0439,★SMBC GREEN_t12.ipynb,76,assignment,"all_df[f""{city}_rain_flag""] = (all_df[rain_col].fillna(0) > 0).astype(int)",,74
+p0440,★SMBC GREEN_t12.ipynb,76,assignment,"all_df[f""{city}_rain_flag_lag1""] = all_df[f""{city}_rain_flag""].shift(1)",,71
+p0441,★SMBC GREEN_t12.ipynb,76,function,def categorize_rain(x):,,23
+p0442,★SMBC GREEN_t12.ipynb,76,control,"if x == 0: return ""none""",,24
+p0443,★SMBC GREEN_t12.ipynb,76,control,"elif x < 0.5: return ""light""",,28
+p0444,★SMBC GREEN_t12.ipynb,76,control,"else: return ""heavy""",,20
+p0445,★SMBC GREEN_t12.ipynb,76,assignment,"all_df[f""{city}_rain_cat""] = all_df[rain_col].fillna(0).apply(categorize_rain)",,78
+p0446,★SMBC GREEN_t12.ipynb,76,control,if snow_col in all_df.columns:,,30
+p0447,★SMBC GREEN_t12.ipynb,76,assignment,"all_df[f""{city}_snow_flag""] = (all_df[snow_col].fillna(0) > 0).astype(int)",,74
+p0448,★SMBC GREEN_t12.ipynb,76,control,"if snow_col in all_df.columns and f""{city}_temp"" in all_df.columns:",,67
+p0449,★SMBC GREEN_t12.ipynb,76,control,"for var in [""temp"", ""humidity"", ""wind_speed""]:",,46
+p0450,★SMBC GREEN_t12.ipynb,76,control,if col in all_df.columns:,,25
+p0451,★SMBC GREEN_t12.ipynb,76,assignment,"all_df[f""{col}_diff1""] = all_df[col] - all_df[col].shift(1)",,59
+p0452,★SMBC GREEN_t12.ipynb,76,control,"if var == ""temp"":",,17
+p0453,★SMBC GREEN_t12.ipynb,76,assignment,"all_df[f""{city}_high_temp_flag""] = all_df[col] > 30",,51
+p0454,★SMBC GREEN_t12.ipynb,76,assignment,"all_df[f""{city}_low_temp_flag""] = all_df[col] < 0",,49
+p0455,★SMBC GREEN_t12.ipynb,76,control,"elif var == ""wind_speed"":",,25
+p0456,★SMBC GREEN_t12.ipynb,76,control,for i in range(len(temp_cols)):,,31
+p0457,★SMBC GREEN_t12.ipynb,76,control,"for j in range(i + 1, len(temp_cols)):",,38
+p0458,★SMBC GREEN_t12.ipynb,76,assignment,col1 = temp_cols[i],,19
+p0459,★SMBC GREEN_t12.ipynb,76,assignment,col2 = temp_cols[j],,19
+p0460,★SMBC GREEN_t12.ipynb,76,assignment,"city1 = col1.split(""_"")[0]",,26
+p0461,★SMBC GREEN_t12.ipynb,76,assignment,"city2 = col2.split(""_"")[0]",,26
+p0462,★SMBC GREEN_t12.ipynb,76,assignment,"all_df[f""{city1}_{city2}_temp_diff""] = all_df[col1] - all_df[col2]",,66
+p0463,★SMBC GREEN_t12.ipynb,76,control,if temp_cols:,,13
+p0464,★SMBC GREEN_t12.ipynb,76,assignment,"all_df[""cities_temp_mean""] = all_df[temp_cols].mean(axis=1)",,59
+p0465,★SMBC GREEN_t12.ipynb,76,assignment,"all_df[""cities_temp_std""] = all_df[temp_cols].std(axis=1)",,57
+p0466,★SMBC GREEN_t12.ipynb,76,comment,各気候変数の都市間統計量（平均・最大・標準偏差）,,24
+p0467,★SMBC GREEN_t12.ipynb,76,control,for var in weather_vars:,,24
+p0468,★SMBC GREEN_t12.ipynb,76,assignment,"cols = [f""{city}_{var}"" for city in cities if f""{city}_{var}"" in all_df.columns]",,80
+p0469,★SMBC GREEN_t12.ipynb,76,control,if cols:,,8
+p0470,★SMBC GREEN_t12.ipynb,76,assignment,"all_df[f""cities_{var}_mean""] = all_df[cols].mean(axis=1)",,56
+p0471,★SMBC GREEN_t12.ipynb,76,assignment,"all_df[f""cities_{var}_max""] = all_df[cols].max(axis=1)",,54
+p0472,★SMBC GREEN_t12.ipynb,76,assignment,"all_df[f""cities_{var}_std""] = all_df[cols].std(axis=1)",,54
+p0473,★SMBC GREEN_t12.ipynb,77,comment,"温度の移動平均,他",,9
+p0474,★SMBC GREEN_t12.ipynb,77,import,from pandas.api.types import is_numeric_dtype,,45
+p0475,★SMBC GREEN_t12.ipynb,77,assignment,"temp_windows = [3, 24, 168] # 移動平均対象の時間幅（例：3h, 24h, 1week）",,58
+p0476,★SMBC GREEN_t12.ipynb,77,control,if col in all_df.columns and is_numeric_dtype(all_df[col]):,,59
+p0477,★SMBC GREEN_t12.ipynb,77,comment,移動平均・標準偏差・Zスコア,,14
+p0478,★SMBC GREEN_t12.ipynb,77,control,for window in temp_windows:,,27
+p0479,★SMBC GREEN_t12.ipynb,77,assignment,"all_df[ma_col] = all_df[col].rolling(window=window, min_periods=1).mean()",,73
+p0480,★SMBC GREEN_t12.ipynb,77,assignment,"all_df[std_col] = all_df[col].rolling(window=window, min_periods=1).std()",,73
+p0481,★SMBC GREEN_t12.ipynb,77,assignment,all_df[z_col] = (all_df[col] - all_df[ma_col]) / (all_df[std_col] + 1e-6),,73
+p0482,★SMBC GREEN_t12.ipynb,77,comment,季節（週・月）平均との偏差（任意）,,17
+p0483,★SMBC GREEN_t12.ipynb,77,assignment,"all_df[""weekofyear""] = all_df[""time""].dt.isocalendar().week",,59
+p0484,★SMBC GREEN_t12.ipynb,77,assignment,"all_df[""month""] = all_df[""time""].dt.month",,41
+p0485,★SMBC GREEN_t12.ipynb,77,comment,月平均との偏差,,7
+p0486,★SMBC GREEN_t12.ipynb,77,assignment,"monthly_avg = all_df.groupby(""month"")[col].transform(""mean"")",,60
+p0487,★SMBC GREEN_t12.ipynb,77,assignment,"all_df[f""{col}_month_dev""] = all_df[col] - monthly_avg",,54
+p0488,★SMBC GREEN_t12.ipynb,77,comment,週平均との偏差,,7
+p0489,★SMBC GREEN_t12.ipynb,77,assignment,"all_df[f""{col}_week_dev""] = all_df[col] - weekly_avg",,52
+p0490,★SMBC GREEN_t12.ipynb,78,assignment,"all_df[f""{col}_diff3""] = all_df[col] - all_df[col].shift(3) # 3時間前との差分",,70
+p0491,★SMBC GREEN_t12.ipynb,78,assignment,"all_df[f""{col}_diff6""] = all_df[col] - all_df[col].shift(6) # 6時間前との差分",,70
+p0492,★SMBC GREEN_t12.ipynb,79,control,if ma_col in all_df.columns and std_col in all_df.columns:,,58
+p0493,★SMBC GREEN_t12.ipynb,79,assignment,"all_df[f""{col}_zscore""] = (all_df[col] - all_df[ma_col]) / (all_df[std_col] + 1e-6)",,83
+p0494,★SMBC GREEN_t12.ipynb,81,assignment,"all_df[f""{col}_rolling_sum_week""] = all_df[col].rolling(window=168, min_periods=1).sum()",,88
+p0495,★SMBC GREEN_t12.ipynb,82,assignment,max_val = all_df[col].max(),,27
+p0496,★SMBC GREEN_t12.ipynb,83,assignment,temp_center = 290 # 基準気温（K）,,27
+p0497,★SMBC GREEN_t12.ipynb,83,control,if temp_col in all_df.columns:,,30
+p0498,★SMBC GREEN_t12.ipynb,83,assignment,"all_df[f""{city}_temp_dev_from_290""] = (all_df[temp_col] - temp_center).abs()",,76
+p0499,★SMBC GREEN_t12.ipynb,84,comment,各都市の温度逸脱特徴量を作成 & 重み付き値も記録,,25
+p0500,★SMBC GREEN_t12.ipynb,84,comment,重み付き気温逸脱の合計を新特徴量に追加,,19
+p0501,★SMBC GREEN_t12.ipynb,86,comment,カテゴリ変数として追加,,11
+p0502,★SMBC GREEN_t12.ipynb,87,comment,都市間風速の標準偏差,,10
+p0503,★SMBC GREEN_t12.ipynb,89,comment,風速ベクトル（東西・南北）の都市平均,,18
+p0504,★SMBC GREEN_t12.ipynb,91,comment,各都市の交互作用特徴量（気温偏差 × 雨風の強さ）,,25
+p0505,★SMBC GREEN_t12.ipynb,92,comment,都市全体の気温の平均,,10
+p0506,★SMBC GREEN_t12.ipynb,92,assignment,"all_df[""cities_temp_dev_from_290""] = all_df[""cities_temp_mean""] - 290",,69
+p0507,★SMBC GREEN_t12.ipynb,92,control,"if ""wind_rain_interaction"" in all_df.columns:",,45
+p0508,★SMBC GREEN_t12.ipynb,93,comment,気温と電力価格の非線形関係を捉える新しい特徴量群,,24
+p0509,★SMBC GREEN_t12.ipynb,93,comment,290K との絶対差（U字型の中心）,,18
+p0510,★SMBC GREEN_t12.ipynb,93,assignment,"all_df[f""{temp_col}_dev_from_290""] = (all_df[temp_col] - 290).abs()",,67
+p0511,★SMBC GREEN_t12.ipynb,93,comment,二乗項（多項式特徴量）,,11
+p0512,★SMBC GREEN_t12.ipynb,93,assignment,"all_df[f""{temp_col}_squared""] = all_df[temp_col] ** 2",,53
+p0513,★SMBC GREEN_t12.ipynb,93,assignment,"all_df[f""{temp_col}_out_of_comfort""] = ~all_df[temp_col].between(285, 295)",,74
+p0514,★SMBC GREEN_t12.ipynb,93,assignment,"all_df[f""{temp_col}_high_flag""] = (all_df[temp_col] > 300).astype(int)",,70
+p0515,★SMBC GREEN_t12.ipynb,93,assignment,"all_df[f""{temp_col}_low_flag""] = (all_df[temp_col] < 270).astype(int)",,69
+p0516,★SMBC GREEN_t12.ipynb,94,comment,風関連の組み合わせ特徴量作成,,14
+p0517,★SMBC GREEN_t12.ipynb,94,control,if u_col in all_df.columns and v_col in all_df.columns:,,55
+p0518,★SMBC GREEN_t12.ipynb,94,assignment,"all_df[f""{city}_wind_speed_composite""] = np.sqrt(all_df[u_col]**2 + all_df[v_col]**2)",,85
+p0519,★SMBC GREEN_t12.ipynb,94,assignment,"all_df[f""{city}_wind_angle""] = np.arctan2(all_df[v_col], all_df[u_col])",,71
+p0520,★SMBC GREEN_t12.ipynb,94,assignment,"all_df[f""{city}_strong_wind_v_flag""] = (all_df[f""{city}_wind_v""].abs() > 20).astype(int)",,88
+p0521,★SMBC GREEN_t12.ipynb,94,comment,風速と気温の交互作用特徴量（気温との掛け算）,,22
+p0522,★SMBC GREEN_t12.ipynb,94,control,if speed_col in all_df.columns and temp_col in all_df.columns:,,62
+p0523,★SMBC GREEN_t12.ipynb,94,assignment,"all_df[f""{city}_wind_temp_interaction""] = all_df[speed_col] * all_df[temp_col]",,78
+p0524,★SMBC GREEN_t12.ipynb,94,control,for i in range(len(cities)):,,28
+p0525,★SMBC GREEN_t12.ipynb,94,control,"for j in range(i+1, len(cities)):",,33
+p0526,★SMBC GREEN_t12.ipynb,94,assignment,"city1, city2 = cities[i], cities[j]",,35
+p0527,★SMBC GREEN_t12.ipynb,94,assignment,"u1, u2 = f""{city1}_wind_u"", f""{city2}_wind_u""",,45
+p0528,★SMBC GREEN_t12.ipynb,94,assignment,"v1, v2 = f""{city1}_wind_v"", f""{city2}_wind_v""",,45
+p0529,★SMBC GREEN_t12.ipynb,94,assignment,u_diff = all_df[u1] - all_df[u2],,32
+p0530,★SMBC GREEN_t12.ipynb,94,assignment,v_diff = all_df[v1] - all_df[v2],,32
+p0531,★SMBC GREEN_t12.ipynb,94,assignment,"all_df[f""{city1}_{city2}_wind_diff""] = np.sqrt(u_diff**2 + v_diff**2)",,69
+p0532,★SMBC GREEN_t12.ipynb,95,comment,累積特徴量の作成,,8
+p0533,★SMBC GREEN_t12.ipynb,95,comment,発電量：累積和、最大、平均,,13
+p0534,★SMBC GREEN_t12.ipynb,95,comment,気温：累積平均、標準偏差,,12
+p0535,★SMBC GREEN_t12.ipynb,96,comment,カラムの抽出,,6
+p0536,★SMBC GREEN_t12.ipynb,96,code,"weather_main_cols.append(f""{city}_weather_main"")",,48
+p0537,★SMBC GREEN_t12.ipynb,96,code,"weather_description_cols.append(f""{city}_weather_description"")",,62
+p0538,★SMBC GREEN_t12.ipynb,96,code,"weather_icon_cols.append(f""{city}_weather_icon"")",,48
+p0539,★SMBC GREEN_t12.ipynb,96,control,for col in weather_description_cols:,,36
+p0540,★SMBC GREEN_t12.ipynb,97,comment,weather_main 特徴量,,16
+p0541,★SMBC GREEN_t12.ipynb,97,control,if weather_col in all_df.columns:,,33
+p0542,★SMBC GREEN_t12.ipynb,97,assignment,"all_df[f""{city}_precip_flag""] = all_df[weather_col].isin(",,57
+p0543,★SMBC GREEN_t12.ipynb,97,code,"[""rain"", ""drizzle"", ""thunderstorm"", ""mist"", ""fog"", ""smoke""]",,59
+p0544,★SMBC GREEN_t12.ipynb,97,code,).astype(int),,13
+p0545,★SMBC GREEN_t12.ipynb,97,assignment,"all_df[f""{city}_clouds_clear_flag""] = all_df[weather_col].map(",,62
+p0546,★SMBC GREEN_t12.ipynb,97,code,"lambda x: 1 if x in [""clear"", ""clouds""] else 0",,46
+p0547,★SMBC GREEN_t12.ipynb,97,assignment,"all_df[f""{city}_precip_temp_from_290_interaction""] = (",,54
+p0548,★SMBC GREEN_t12.ipynb,97,code,"all_df[temp_col] / all_df[f""{city}_precip_flag""]",,48
+p0549,★SMBC GREEN_t12.ipynb,97,code,"all_df[f""{city}_precip_flag""] * all_df[""total_load_actual""]",,59
+p0550,★SMBC GREEN_t12.ipynb,99,comment,weather_icon由来の新しい特徴量,,21
+p0551,★SMBC GREEN_t12.ipynb,99,comment,② 天候カテゴリ（先頭2文字）,,15
+p0552,★SMBC GREEN_t12.ipynb,99,comment,②-2 天候カテゴリのOneHot,,17
+p0553,★SMBC GREEN_t12.ipynb,100,comment,weather_id 特徴量を追加,,17
+p0554,★SMBC GREEN_t12.ipynb,100,comment,weather_idの先頭桁をカテゴリ化,,20
+p0555,★SMBC GREEN_t12.ipynb,100,assignment,"all_df[f""{city}_weather_group""] = all_df[col] // 100",,52
+p0556,★SMBC GREEN_t12.ipynb,100,assignment,all_df = pd.get_dummies(,,24
+p0557,★SMBC GREEN_t12.ipynb,100,code,"all_df,",,7
+p0558,★SMBC GREEN_t12.ipynb,100,assignment,"columns=[f""{city}_weather_group""],",,34
+p0559,★SMBC GREEN_t12.ipynb,100,assignment,"prefix=f""{city}_weathergrp"",",,28
+p0560,★SMBC GREEN_t12.ipynb,100,assignment,drop_first=True,,15
+p0561,★SMBC GREEN_t12.ipynb,100,assignment,"all_df[f""{city}_thunder_flag""] = (all_df[col].between(200, 299)).astype(int)",,76
+p0562,★SMBC GREEN_t12.ipynb,100,assignment,"all_df[f""{city}_cloud_clear""] = (all_df[col] == 800).astype(int)",,64
+p0563,★SMBC GREEN_t12.ipynb,101,comment,wind_speed 関連特徴量を追加,,19
+p0564,★SMBC GREEN_t12.ipynb,101,control,if wind_col in all_df.columns:,,30
+p0565,★SMBC GREEN_t12.ipynb,101,assignment,"all_df[f""{city}_strong_wind_flag""] = (all_df[wind_col] > 10).astype(int)",,72
+p0566,★SMBC GREEN_t12.ipynb,101,assignment,"all_df[f""{city}_weak_wind_flag""] = (all_df[wind_col] < 2).astype(int)",,69
+p0567,★SMBC GREEN_t12.ipynb,101,assignment,"all_df[f""{city}_wind_temp_interaction""] = all_df[wind_col] * all_df[temp_col]",,77
+p0568,★SMBC GREEN_t12.ipynb,101,control,if humid_col in all_df.columns:,,31
+p0569,★SMBC GREEN_t12.ipynb,101,assignment,"all_df[f""{city}_wind_humid_interaction""] = all_df[wind_col] * all_df[humid_col]",,79
+p0570,★SMBC GREEN_t12.ipynb,101,assignment,"all_df[f""{city}_wind_hour_interaction""] = all_df[wind_col] * all_df[""hour""]",,75
+p0571,★SMBC GREEN_t12.ipynb,106,comment,"""price_actual"", # 目的変数（モデル入力時のみ）",,32
+p0572,★SMBC GREEN_t12.ipynb,106,code,"""total_load_actual"",",,20
+p0573,★SMBC GREEN_t12.ipynb,108,assignment,lag_target = lag_generation+lag_temp,,36
+p0574,★SMBC GREEN_t12.ipynb,108,assignment,"important_lags = [1, 24, 168] # 1時間前、1日前、1週間前",,45
+p0575,★SMBC GREEN_t12.ipynb,109,function,"def add_lag_cols(df, cols, lags):",,33
+p0576,★SMBC GREEN_t12.ipynb,109,assignment,df = df.copy(),,14
+p0577,★SMBC GREEN_t12.ipynb,109,control,for col in cols:,,16
+p0578,★SMBC GREEN_t12.ipynb,109,control,for lag in lags:,,16
+p0579,★SMBC GREEN_t12.ipynb,109,assignment,"df[f""{col}_lag{lag}""] = df[col].shift(lag)",,42
+p0580,★SMBC GREEN_t12.ipynb,109,assignment,"df[f""{col}_diff{lag}""] = df[col] - df[col].shift(lag)",,53
+p0581,★SMBC GREEN_t12.ipynb,110,assignment,"all_df = add_lag_cols(all_df, lag_target, important_lags)",,57
+p0582,★SMBC GREEN_t12.ipynb,112,code,"'total_load_actual_lag1',",,25
+p0583,★SMBC GREEN_t12.ipynb,115,assignment,"plt.scatter(all_df[""valencia_temp""], all_df[""price_actual""], alpha=0.3)",,71
+p0584,★SMBC GREEN_t12.ipynb,116,assignment,"all_df[""valencia_temp_bin""] = all_df[""valencia_temp""].round()",,61
+p0585,★SMBC GREEN_t12.ipynb,116,comment,各気温帯ごとに平均価格を算出,,14
+p0586,★SMBC GREEN_t12.ipynb,116,assignment,"temp_grouped = all_df.groupby(""valencia_temp_bin"")[""price_actual""].mean().reset_index()",,87
+p0587,★SMBC GREEN_t12.ipynb,116,assignment,"plt.plot(temp_grouped[""valencia_temp_bin""], temp_grouped[""price_actual""], marker=""o"")",,85
+p0588,★SMBC GREEN_t12.ipynb,117,comment,例: 気温を四捨五入でビン化、hour との2次元で平均価格を見る,,33
+p0589,★SMBC GREEN_t12.ipynb,117,assignment,"sns.heatmap(pivot, cmap=""coolwarm"", annot=False)",,48
+p0590,★SMBC GREEN_t12.ipynb,118,control,"for i, city in enumerate(cities, 1):",,36
+p0591,★SMBC GREEN_t12.ipynb,118,visualization,"plt.subplot(2, 3, i)",,20
+p0592,★SMBC GREEN_t12.ipynb,118,assignment,"plt.scatter(all_df[temp_col], all_df[""price_actual""], alpha=0.3)",,64
+p0593,★SMBC GREEN_t12.ipynb,118,visualization,"plt.title(f""{city.title()} 気温 vs 電力価格"")",,39
+p0594,★SMBC GREEN_t12.ipynb,118,visualization,"plt.xlabel(f""{city.title()} 気温"")",,32
+p0595,★SMBC GREEN_t12.ipynb,120,assignment,"df_temp[""temp_bin""] = df_temp[temp_col].round()",,47
+p0596,★SMBC GREEN_t12.ipynb,120,assignment,"grouped = df_temp.groupby(""temp_bin"")[""price_actual""].mean().reset_index()",,74
+p0597,★SMBC GREEN_t12.ipynb,120,assignment,"plt.plot(grouped[""temp_bin""], grouped[""price_actual""], label=city.title())",,74
+p0598,★SMBC GREEN_t12.ipynb,123,assignment,"city = ""valencia""",,17
+p0599,★SMBC GREEN_t12.ipynb,123,assignment,"df_plot = all_df[[wind_col, price_col]].dropna()",,48
+p0600,★SMBC GREEN_t12.ipynb,123,assignment,"plt.scatter(df_plot[wind_col], df_plot[price_col], alpha=0.3)",,61
+p0601,★SMBC GREEN_t12.ipynb,124,comment,時系列で並べる,,7
+p0602,★SMBC GREEN_t12.ipynb,124,assignment,"df_plot = all_df.sort_values(""time"")",,36
+p0603,★SMBC GREEN_t12.ipynb,124,assignment,"df_plot = df_plot[[wind_col, price_col, ""time""]].dropna()",,57
+p0604,★SMBC GREEN_t12.ipynb,124,comment,折れ線（元データは薄く）,,12
+p0605,★SMBC GREEN_t12.ipynb,124,assignment,"plt.plot(df_plot[""time""], df_plot[wind_col], label=""風速"", color=""skyblue"", alpha=0.5)",,84
+p0606,★SMBC GREEN_t12.ipynb,124,assignment,"plt.plot(df_plot[""time""], df_plot[price_col], label=""電力価格"", color=""orange"", alpha=0.5)",,86
+p0607,★SMBC GREEN_t12.ipynb,124,comment,移動平均（24時間）,,10
+p0608,★SMBC GREEN_t12.ipynb,125,assignment,"df_plot = all_df[[x_col, y_col]].dropna()",,41
+p0609,★SMBC GREEN_t12.ipynb,125,assignment,"plt.scatter(df_plot[x_col], df_plot[y_col], alpha=0.3)",,54
+p0610,★SMBC GREEN_t12.ipynb,126,comment,必要に応じてデータを時系列で並び替え,,18
+p0611,★SMBC GREEN_t12.ipynb,126,visualization,sns.scatterplot(,,16
+p0612,★SMBC GREEN_t12.ipynb,126,assignment,"data=all_df,",,12
+p0613,★SMBC GREEN_t12.ipynb,126,comment,湿度をビンに分けて平均需要を比較,,16
+p0614,★SMBC GREEN_t12.ipynb,126,assignment,"all_df[""humidity_bin""] = pd.cut(all_df[""valencia_humidity""], bins=10)",,69
+p0615,★SMBC GREEN_t12.ipynb,126,visualization,sns.boxplot(,,12
+p0616,★SMBC GREEN_t12.ipynb,127,comment,ヒートマップ描画用に相関行列を計算,,17
+p0617,★SMBC GREEN_t12.ipynb,127,assignment,corr_matrix = all_df[cols].corr(),,33
+p0618,★SMBC GREEN_t12.ipynb,127,assignment,"sns.heatmap(corr_matrix, annot=True, fmt="".2f"", cmap=""coolwarm"", square=True)",,77
+p0619,★SMBC GREEN_t12.ipynb,129,assignment,corr_matrix = all_df[madrid_cols].corr(),,40
+p0620,★SMBC GREEN_t12.ipynb,131,assignment,corr_matrix = all_df[barcelona_cols].corr(),,43
+p0621,★SMBC GREEN_t12.ipynb,133,explanation,交互作用特徴量,,7
+p0622,★SMBC GREEN_t12.ipynb,135,comment,組み合わせ特徴量の作成,,11
+p0623,★SMBC GREEN_t12.ipynb,135,assignment,all_df['load_per_temp'] = all_df['total_load_actual'] / (all_df['valencia_temp'] + 1e-6),,88
+p0624,★SMBC GREEN_t12.ipynb,135,assignment,all_df['solar_per_hour'] = all_df['generation_solar'] / (all_df['hour'] + 1),,76
+p0625,★SMBC GREEN_t12.ipynb,136,assignment,"interaction_features = ['load_per_temp', 'generation_per_temp', 'wind_solar_interaction',",,89
+p0626,★SMBC GREEN_t12.ipynb,138,explanation,データー調整と分割,,9
+p0627,★SMBC GREEN_t12.ipynb,140,code,+ lag_features+ interaction_features],,37
+p0628,★SMBC GREEN_t12.ipynb,142,comment,カテゴリ型を明示的に指定,,12
+p0629,★SMBC GREEN_t12.ipynb,143,comment,過学習の疑いがある特徴量を削除,,15
+p0630,★SMBC GREEN_t12.ipynb,143,assignment,"all_df_2 = all_df_2.drop(columns=drop_features, errors='ignore')",,64
+p0631,★SMBC GREEN_t12.ipynb,144,code,"""bilbao_temp_std168""",,20
+p0632,★SMBC GREEN_t12.ipynb,144,assignment,"all_df_2 = all_df_2.drop(columns=drop_features_2, errors='ignore')",,66
+p0633,★SMBC GREEN_t12.ipynb,147,assignment,dups = all_df_2.columns[all_df_2.columns.duplicated()].tolist(),,63
+p0634,★SMBC GREEN_t12.ipynb,149,assignment,"all_df_3 = all_df_2.fillna(method=""ffill"").fillna(method=""bfill"")",,65
+p0635,★SMBC GREEN_t12.ipynb,150,comment,安全な計算に置き換え,,10
+p0636,★SMBC GREEN_t12.ipynb,150,control,"for city in [""barcelona"", ""bilbao"", ""madrid"", ""seville"", ""valencia""]:",,69
+p0637,★SMBC GREEN_t12.ipynb,150,control,if temp_col in all_df_3.columns and precip_col in all_df_3.columns:,,67
+p0638,★SMBC GREEN_t12.ipynb,150,assignment,all_df_3[interaction_col] = all_df_3[temp_col] / (all_df_3[precip_col] + 1e-6),,78
+p0639,★SMBC GREEN_t12.ipynb,150,assignment,"all_df_3[interaction_col].replace([np.inf, -np.inf], np.nan, inplace=True)",,74
+p0640,★SMBC GREEN_t12.ipynb,150,assignment,"all_df_3[interaction_col].fillna(0, inplace=True)",,49
+p0641,★SMBC GREEN_t12.ipynb,152,comment,日時をpandasのTimestampに変換,,22
+p0642,★SMBC GREEN_t12.ipynb,152,comment,条件に合うインデックスを抽出,,14
+p0643,★SMBC GREEN_t12.ipynb,152,comment,その行を削除,,6
+p0644,★SMBC GREEN_t12.ipynb,153,assignment,"start_date = pd.Timestamp(""2016-01-01 00:00:00"", tz=""UTC"")",,58
+p0645,★SMBC GREEN_t12.ipynb,153,assignment,"mask = (all_df_3[""time""] >= start_date) & (all_df_3[""time""] <= end_date)",,72
+p0646,★SMBC GREEN_t12.ipynb,153,assignment,"all_df_3.loc[mask, ""price_actual""] += 5",,39
+p0647,★SMBC GREEN_t12.ipynb,154,assignment,"train_1 = all_df_3[all_df_3[""is_train""]].drop(columns=[""is_train""]).reset_index(drop=True)",,90
+p0648,★SMBC GREEN_t12.ipynb,154,assignment,"test_1 = all_df_3[~all_df_3[""is_train""]].drop(columns=[""is_train""]).reset_index(drop=True)",,90
+p0649,★SMBC GREEN_t12.ipynb,156,comment,特徴量と目的変数に分ける,,12
+p0650,★SMBC GREEN_t12.ipynb,156,assignment,"X_train = train_1.drop(columns=[""price_actual""])",,48
+p0651,★SMBC GREEN_t12.ipynb,156,assignment,"X_test = test_1.drop(columns=[""price_actual"",])",,47
+p0652,★SMBC GREEN_t12.ipynb,162,explanation,学習と検証 LGBMモデル,,13
+p0653,★SMBC GREEN_t12.ipynb,163,control,if LGBM == 1:,,13
+p0654,★SMBC GREEN_t12.ipynb,163,code,"'boosting_type': 'gbdt',",,24
+p0655,★SMBC GREEN_t12.ipynb,164,assignment,"X = X_train.sort_values(""time"").reset_index(drop=True) # 時系列順に並べ直す",,66
+p0656,★SMBC GREEN_t12.ipynb,164,assignment,y = y_train.loc[X.index],,24
+p0657,★SMBC GREEN_t12.ipynb,164,assignment,tscv = TimeSeriesSplit(n_splits=5),,34
+p0658,★SMBC GREEN_t12.ipynb,164,control,"for fold, (train_idx, val_idx) in enumerate(tscv.split(X)):",,59
+p0659,★SMBC GREEN_t12.ipynb,164,assignment,"y_tr, y_va = y.iloc[train_idx], y.iloc[val_idx]",,47
+p0660,★SMBC GREEN_t12.ipynb,164,assignment,"train_dates = X_train.iloc[train_idx][""time""]",,45
+p0661,★SMBC GREEN_t12.ipynb,164,assignment,"val_dates = X_train.iloc[val_idx][""time""]",,41
+p0662,★SMBC GREEN_t12.ipynb,164,assignment,model_lgb = lgb.LGBMRegressor(**params),,39
+p0663,★SMBC GREEN_t12.ipynb,164,code,"model_lgb.fit(x_tr, y_tr,",,25
+p0664,★SMBC GREEN_t12.ipynb,164,assignment,"eval_set=[(x_va, y_va)],",,24
+p0665,★SMBC GREEN_t12.ipynb,164,assignment,callbacks=[lgb.early_stopping(100)]),,36
+p0666,★SMBC GREEN_t12.ipynb,164,assignment,y_tr_pred = model_lgb.predict(x_tr),,35
+p0667,★SMBC GREEN_t12.ipynb,164,assignment,y_va_pred = model_lgb.predict(x_va),,35
+p0668,★SMBC GREEN_t12.ipynb,164,assignment,"rmse_tr = np.sqrt(mean_squared_error(y_tr, y_tr_pred))",,54
+p0669,★SMBC GREEN_t12.ipynb,164,assignment,"rmse_va = np.sqrt(mean_squared_error(y_va, y_va_pred))",,54
+p0670,★SMBC GREEN_t12.ipynb,164,code,"print(""[RMSE] tr: {:.2f}, va: {:.2f}"".format(rmse_tr, rmse_va))",,63
+p0671,★SMBC GREEN_t12.ipynb,164,code,"metrics.append([fold+1, rmse_tr, rmse_va])",,42
+p0672,★SMBC GREEN_t12.ipynb,164,code,models_lgb.append(model_lgb),,28
+p0673,★SMBC GREEN_t12.ipynb,164,code,"""col"": x_tr.columns,",,20
+p0674,★SMBC GREEN_t12.ipynb,164,code,"""imp"": model_lgb.feature_importances_,",,38
+p0675,★SMBC GREEN_t12.ipynb,164,code,'nfold': fold,,13
+p0676,★SMBC GREEN_t12.ipynb,165,comment,推論用にモデルを読み込む（ここでは学習済みのものを使う）,,28
+p0677,★SMBC GREEN_t12.ipynb,165,comment,test データ（特徴量付き）を時系列順に並べる,,24
+p0678,★SMBC GREEN_t12.ipynb,165,comment,逐次的に予測,,6
+p0679,★SMBC GREEN_t12.ipynb,165,comment,各モデルの予測平均を取る,,12
+p0680,★SMBC GREEN_t12.ipynb,167,comment,全データで再学習用,,9
+p0681,★SMBC GREEN_t12.ipynb,167,comment,"""time""列を削除（学習に使わない前提）",,21
+p0682,★SMBC GREEN_t12.ipynb,167,comment,評価（自己評価用）,,9
+p0683,★SMBC GREEN_t12.ipynb,168,comment,明示的な期間でFold分割,,13
+p0684,★SMBC GREEN_t12.ipynb,169,assignment,"imp.columns = [""imp"", ""imp_std""]",,32
+p0685,★SMBC GREEN_t12.ipynb,169,assignment,"imp_df = imp.sort_values(by='imp', ascending=False)",,51
+p0686,★SMBC GREEN_t12.ipynb,172,explanation,hyperparameter tuning、特徴量評価,,27
+p0687,★SMBC GREEN_t12.ipynb,173,comment,各特徴量を1つずつ削除してCV評価,,17
+p0688,★SMBC GREEN_t12.ipynb,173,comment,時系列順にソート,,8
+p0689,★SMBC GREEN_t12.ipynb,173,comment,全体のベースラインを評価しておく,,16
+p0690,★SMBC GREEN_t12.ipynb,173,comment,"全体の列（""time""以外）",,14
+p0691,★SMBC GREEN_t12.ipynb,173,comment,ベースラインスコア（全特徴量あり）,,17
+p0692,★SMBC GREEN_t12.ipynb,173,comment,各特徴量を1つずつ削除してスコア計算,,18
+p0693,★SMBC GREEN_t12.ipynb,174,comment,過学習寄与の可能性がある特徴を探す,,17
+p0694,★SMBC GREEN_t12.ipynb,174,control,if shap_1 == 1:,,15
+p0695,★SMBC GREEN_t12.ipynb,174,import,import shap,,11
+p0696,★SMBC GREEN_t12.ipynb,174,comment,例: 学習済み LightGBM モデル,,20
+p0697,★SMBC GREEN_t12.ipynb,174,assignment,explainer = shap.TreeExplainer(model_lgb),,41
+p0698,★SMBC GREEN_t12.ipynb,174,assignment,shap_train = explainer.shap_values(x_tr),,40
+p0699,★SMBC GREEN_t12.ipynb,174,assignment,shap_valid = explainer.shap_values(x_va),,40
+p0700,★SMBC GREEN_t12.ipynb,174,comment,平均絶対SHAP値（＝重要度に相当）を算出,,21
+p0701,★SMBC GREEN_t12.ipynb,174,assignment,train_importance = np.abs(shap_train).mean(axis=0),,50
+p0702,★SMBC GREEN_t12.ipynb,174,assignment,valid_importance = np.abs(shap_valid).mean(axis=0),,50
+p0703,★SMBC GREEN_t12.ipynb,174,code,"""feature"": x_tr.columns, # 修正箇所",,31
+p0704,★SMBC GREEN_t12.ipynb,174,code,"""train_shap"": train_importance,",,31
+p0705,★SMBC GREEN_t12.ipynb,174,code,"""valid_shap"": valid_importance,",,31
+p0706,★SMBC GREEN_t12.ipynb,174,code,"""gap"": train_importance - valid_importance",,42
+p0707,★SMBC GREEN_t12.ipynb,174,comment,過学習寄与の可能性がある特徴量（trainでは効いてるけどvalでは微妙）,,37
+p0708,★SMBC GREEN_t12.ipynb,174,assignment,"importance_df = importance_df.sort_values(""gap_ratio"", ascending=False)",,71
+p0709,★SMBC GREEN_t12.ipynb,175,assignment,"shap.summary_plot(shap_train, x_tr, plot_type=""bar"", show=False)",,64
+p0710,★SMBC GREEN_t12.ipynb,175,assignment,"shap.summary_plot(shap_valid, x_va, plot_type=""bar"", show=False)",,64
+p0711,★SMBC GREEN_t12.ipynb,177,control,if Grid_s == 1:,,15
+p0712,★SMBC GREEN_t12.ipynb,177,import,"from sklearn.model_selection import TimeSeriesSplit, GridSearchCV",,65
+p0713,★SMBC GREEN_t12.ipynb,177,comment,データの準備,,6
+p0714,★SMBC GREEN_t12.ipynb,177,assignment,"X = X_train.sort_values(""time"").reset_index(drop=True)",,54
+p0715,★SMBC GREEN_t12.ipynb,177,assignment,"X_features = X.drop(columns=[""time""])",,37
+p0716,★SMBC GREEN_t12.ipynb,177,code,"'num_leaves': [8, 16, 32],",,26
+p0717,★SMBC GREEN_t12.ipynb,177,comment,モデルとCV設定,,8
+p0718,★SMBC GREEN_t12.ipynb,177,code,"grid_search.fit(X_features, y)",,30
+p0719,★SMBC GREEN_t12.ipynb,177,code,"print(""Best RMSE:"", -grid_search.best_score_)",,45
+p0720,★SMBC GREEN_t12.ipynb,178,comment,元データからフィルタ,,10
+p0721,★SMBC GREEN_t12.ipynb,178,comment,時系列の推移,,6
+p0722,★SMBC GREEN_t12.ipynb,178,comment,代表的な特徴量の分布例,,11
+p0723,★SMBC GREEN_t12.ipynb,179,explanation,学習と検証 CatBoost,,14
+p0724,★SMBC GREEN_t12.ipynb,180,control,if CatBoost == 1:,,17
+p0725,★SMBC GREEN_t12.ipynb,181,assignment,y_train_catB = y_train.copy(),,29
+p0726,★SMBC GREEN_t12.ipynb,181,assignment,"X_train_catB[col] = X_train_catB[col].astype(""category"")",,56
+p0727,★SMBC GREEN_t12.ipynb,182,import,from catboost import CatBoostRegressor,,38
+p0728,★SMBC GREEN_t12.ipynb,182,control,if True: # CatBoostを使用する場合,,26
+p0729,★SMBC GREEN_t12.ipynb,182,code,'verbose': 100,,14
+p0730,★SMBC GREEN_t12.ipynb,182,assignment,"X = X_train_catB.sort_values(""time"").reset_index(drop=True)",,59
+p0731,★SMBC GREEN_t12.ipynb,182,assignment,"model_cat = CatBoostRegressor(**cat_params, cat_features=cat_features) #",,72
+p0732,★SMBC GREEN_t12.ipynb,182,code,"model_cat.fit(x_tr, y_tr,",,25
+p0733,★SMBC GREEN_t12.ipynb,182,assignment,"eval_set=(x_va, y_va),",,22
+p0734,★SMBC GREEN_t12.ipynb,182,assignment,use_best_model=True),,20
+p0735,★SMBC GREEN_t12.ipynb,182,assignment,y_tr_pred = model_cat.predict(x_tr),,35
+p0736,★SMBC GREEN_t12.ipynb,182,assignment,y_va_pred = model_cat.predict(x_va),,35
+p0737,★SMBC GREEN_t12.ipynb,182,code,models_cat.append(model_cat),,28
+p0738,★SMBC GREEN_t12.ipynb,184,explanation,学習と検証 NN,,8
+p0739,★SMBC GREEN_t12.ipynb,185,import,from sklearn.preprocessing import StandardScaler,,48
+p0740,★SMBC GREEN_t12.ipynb,185,import,"from tensorflow.keras.layers import Dense, Dropout",,50
+p0741,★SMBC GREEN_t12.ipynb,185,control,if NN == 1:,,11
+p0742,★SMBC GREEN_t12.ipynb,185,assignment,"x_tr = X.iloc[train_idx].drop(columns=[""time""])",,47
+p0743,★SMBC GREEN_t12.ipynb,185,assignment,"x_va = X.iloc[val_idx].drop(columns=[""time""])",,45
+p0744,★SMBC GREEN_t12.ipynb,185,assignment,y_tr = y.iloc[train_idx],,24
+p0745,★SMBC GREEN_t12.ipynb,185,assignment,y_va = y.iloc[val_idx],,22
+p0746,★SMBC GREEN_t12.ipynb,185,assignment,"train_dates = X.iloc[train_idx][""time""]",,39
+p0747,★SMBC GREEN_t12.ipynb,185,assignment,"val_dates = X.iloc[val_idx][""time""]",,35
+p0748,★SMBC GREEN_t12.ipynb,185,assignment,scaler = StandardScaler(),,25
+p0749,★SMBC GREEN_t12.ipynb,185,assignment,x_tr_scaled = scaler.fit_transform(x_tr),,40
+p0750,★SMBC GREEN_t12.ipynb,185,assignment,x_va_scaled = scaler.transform(x_va),,36
+p0751,★SMBC GREEN_t12.ipynb,185,comment,NNモデルの構築,,8
+p0752,★SMBC GREEN_t12.ipynb,185,assignment,model_nn = Sequential(),,23
+p0753,★SMBC GREEN_t12.ipynb,185,code,model_nn.add(Dropout(0.3)),,26
+p0754,★SMBC GREEN_t12.ipynb,185,assignment,"model_nn.add(Dense(64, activation='relu'))",,42
+p0755,★SMBC GREEN_t12.ipynb,185,code,model_nn.add(Dense(1)) # 出力層（回帰）,,32
+p0756,★SMBC GREEN_t12.ipynb,185,assignment,"model_nn.compile(optimizer='adam', loss='mse')",,46
+p0757,★SMBC GREEN_t12.ipynb,185,assignment,"early_stop = EarlyStopping(monitor='val_loss', patience=10, restore_best_weights=True)",,86
+p0758,★SMBC GREEN_t12.ipynb,185,code,"model_nn.fit(x_tr_scaled, y_tr,",,31
+p0759,★SMBC GREEN_t12.ipynb,185,assignment,"validation_data=(x_va_scaled, y_va),",,36
+p0760,★SMBC GREEN_t12.ipynb,185,assignment,"epochs=100, batch_size=256, verbose=1,",,38
+p0761,★SMBC GREEN_t12.ipynb,185,assignment,callbacks=[early_stop]),,23
+p0762,★SMBC GREEN_t12.ipynb,185,assignment,y_tr_pred = model_nn.predict(x_tr_scaled).flatten(),,51
+p0763,★SMBC GREEN_t12.ipynb,185,assignment,y_va_pred = model_nn.predict(x_va_scaled).flatten(),,51
+p0764,★SMBC GREEN_t12.ipynb,186,comment,時系列の並び替え,,8
+p0765,★SMBC GREEN_t12.ipynb,190,explanation,予測 LGBMモデル,,10
+p0766,★SMBC GREEN_t12.ipynb,191,control,for model in models_lgb:,,24
+p0767,★SMBC GREEN_t12.ipynb,191,assignment,y_pred = model.predict(X_test_lgb),,34
+p0768,★SMBC GREEN_t12.ipynb,191,code,y_test_preds.append(y_pred),,27
+p0769,★SMBC GREEN_t12.ipynb,191,assignment,"y_test_pred_avg_lgb = np.mean(y_test_preds, axis=0)",,51
+p0770,★SMBC GREEN_t12.ipynb,191,code,"'time': test[""time""],",,21
+p0771,★SMBC GREEN_t12.ipynb,191,code,'price': y_test_pred_avg_lgb,,28
+p0772,★SMBC GREEN_t12.ipynb,195,explanation,予測 CatBoost,,11
+p0773,★SMBC GREEN_t12.ipynb,196,control,for model in models_cat:,,24
+p0774,★SMBC GREEN_t12.ipynb,196,assignment,y_pred = model.predict(X_test_Cat),,34
+p0775,★SMBC GREEN_t12.ipynb,196,code,'price': y_test_pred_avg_Cat,,28
+p0776,★SMBC GREEN_t12.ipynb,200,comment,"""time""列は除去（X_test に ""time"" があれば）",,32
+p0777,★SMBC GREEN_t12.ipynb,200,assignment,"x_test_NN = X_test.drop(columns=[""time""]) if ""time"" in X_test.columns else X_test.copy()",,88
+p0778,★SMBC GREEN_t12.ipynb,200,control,"for model_nn, scaler in models_nn:",,34
+p0779,★SMBC GREEN_t12.ipynb,200,assignment,x_test_scaled = scaler.transform(x_test_NN),,43
+p0780,★SMBC GREEN_t12.ipynb,200,assignment,y_pred = model_nn.predict(x_test_scaled).flatten(),,50
+p0781,★SMBC GREEN_t12.ipynb,200,comment,アンサンブル（平均）,,10
+p0782,★SMBC GREEN_t12.ipynb,200,code,'price': y_test_pred_avg_NN,,27
+p0783,★SMBC GREEN_t12.ipynb,203,comment,モデルごとの重みを設定,,11
+p0784,★SMBC GREEN_t12.ipynb,203,comment,price列をまとめる,,11
+p0785,★SMBC GREEN_t12.ipynb,203,code,"model_names.append(""lgbm"")",,26
+p0786,★SMBC GREEN_t12.ipynb,203,control,except NameError:,,17
+p0787,★SMBC GREEN_t12.ipynb,203,control,if len(price_cols) >= 2:,,24
+p0788,★SMBC GREEN_t12.ipynb,203,assignment,"price_stack = pd.concat(price_cols, axis=1)",,43
+p0789,★SMBC GREEN_t12.ipynb,203,assignment,price_stack.columns = model_names,,33
+p0790,★SMBC GREEN_t12.ipynb,203,code,"""lgbm"": weight_lgbm,",,20
+p0791,★SMBC GREEN_t12.ipynb,203,code,"""catboost"": weight_catboost,",,28
+p0792,★SMBC GREEN_t12.ipynb,203,code,"""nn"": weight_nn",,15
+p0793,★SMBC GREEN_t12.ipynb,203,comment,存在するモデルに合わせて重みを正規化,,18
+p0794,★SMBC GREEN_t12.ipynb,203,assignment,used_weights = [weight_dict[m] for m in model_names],,52
+p0795,★SMBC GREEN_t12.ipynb,203,assignment,weight_sum = sum(used_weights),,30
+p0796,★SMBC GREEN_t12.ipynb,203,assignment,norm_weights = [w / weight_sum for w in used_weights],,53
+p0797,★SMBC GREEN_t12.ipynb,203,control,"for i, col in enumerate(model_names):",,37
+p0798,★SMBC GREEN_t12.ipynb,203,assignment,weighted_price += price_stack[col] * norm_weights[i],,52
+p0799,★SMBC GREEN_t12.ipynb,205,comment,モデルの予測値を組み合わせる“最適な重み”を、Ridge回帰で自動的に見つける,,39
+p0800,★SMBC GREEN_t12.ipynb,206,comment,各モデルの重み（係数）,,11
+p0801,★SN 2019賃貸物件の家賃予測_t9.ipynb,1,explanation,SN 2019賃貸物件の家賃予測,,16
+p0802,★SN 2019賃貸物件の家賃予測_t9.ipynb,4,import,import re # 正規表現（Regex）,,23
+p0803,★SN 2019賃貸物件の家賃予測_t9.ipynb,4,import,import matplotlib,,17
+p0804,★SN 2019賃貸物件の家賃予測_t9.ipynb,4,import,"from sklearn.model_selection import train_test_split,KFold",,58
+p0805,★SN 2019賃貸物件の家賃予測_t9.ipynb,4,import,from sklearn.metrics import accuracy_score,,42
+p0806,★SN 2019賃貸物件の家賃予測_t9.ipynb,4,import,from sklearn.cluster import KMeans,,34
+p0807,★SN 2019賃貸物件の家賃予測_t9.ipynb,4,import,from scipy import stats,,23
+p0808,★SN 2019賃貸物件の家賃予測_t9.ipynb,4,import,"from scipy.stats import norm, skew",,34
+p0809,★SN 2019賃貸物件の家賃予測_t9.ipynb,4,import,import random,,13
+p0810,★SN 2019賃貸物件の家賃予測_t9.ipynb,7,explanation,簡単なデータの確認,,9
+p0811,★SN 2019賃貸物件の家賃予測_t9.ipynb,15,assignment,"plt.figure(figsize=(15,10)) # ← グラフサイズの指定（横, 縦）",,47
+p0812,★SN 2019賃貸物件の家賃予測_t9.ipynb,15,assignment,"sns.histplot(train[""賃料""], kde=True)",,35
+p0813,★SN 2019賃貸物件の家賃予測_t9.ipynb,19,assignment,"plt.boxplot(train[""賃料""], vert=True, patch_artist=True)",,54
+p0814,★SN 2019賃貸物件の家賃予測_t9.ipynb,20,comment,1000000以上のデータの個数をカウント,,21
+p0815,★SN 2019賃貸物件の家賃予測_t9.ipynb,20,assignment,"count_high_rent = (train[""賃料""] >= 1000000).sum()",,48
+p0816,★SN 2019賃貸物件の家賃予測_t9.ipynb,21,comment,500000以上のデータの個数をカウント,,20
+p0817,★SN 2019賃貸物件の家賃予測_t9.ipynb,22,assignment,"rent_df = train[[""id"",""賃料""]] # ダブル括弧でデータフレームとして抽出",,49
+p0818,★SN 2019賃貸物件の家賃予測_t9.ipynb,24,assignment,"train_2 = train.drop(""賃料"", axis=1) #カラム""賃料""を削除",,46
+p0819,★SN 2019賃貸物件の家賃予測_t9.ipynb,25,assignment,"all_df = pd.concat([train_2, test],sort=False).reset_index(drop=True)",,69
+p0820,★SN 2019賃貸物件の家賃予測_t9.ipynb,26,assignment,"rent_df[""賃料_log""] = np.log1p(rent_df[""賃料""])",,43
+p0821,★SN 2019賃貸物件の家賃予測_t9.ipynb,30,comment,「*年*ヶ月」にマッチしない & 「新築」ではないものを抽出,,30
+p0822,★SN 2019賃貸物件の家賃予測_t9.ipynb,30,assignment,"mask = ~all_df[""築年数""].fillna("""").str.match(r""^\d+年\d+ヶ月$"") & (all_df[""築年数""] != ""新築"")",,84
+p0823,★SN 2019賃貸物件の家賃予測_t9.ipynb,30,assignment,"異常築年数 = all_df.loc[mask, ""築年数""]",,31
+p0824,★SN 2019賃貸物件の家賃予測_t9.ipynb,31,comment,「○年○ヶ月」の形式から「ヶ月」だけを抽出し数値に変換,,27
+p0825,★SN 2019賃貸物件の家賃予測_t9.ipynb,31,assignment,"月数 = all_df[""築年数""].str.extract(r""(\d+)ヶ月$"")[0].astype(float)",,60
+p0826,★SN 2019賃貸物件の家賃予測_t9.ipynb,31,comment,12ヶ月より大きいものを抽出,,14
+p0827,★SN 2019賃貸物件の家賃予測_t9.ipynb,31,assignment,異常月 = all_df[月数 > 11],,21
+p0828,★SN 2019賃貸物件の家賃予測_t9.ipynb,32,comment,"「年」の部分を抽出し、数値に変換（例: ""59年4ヶ月"" → 59）",,34
+p0829,★SN 2019賃貸物件の家賃予測_t9.ipynb,32,comment,70年以上の行を抽出（NaNは無視される）,,21
+p0830,★SN 2019賃貸物件の家賃予測_t9.ipynb,32,assignment,築70年以上 = all_df[年数 >= 70],,25
+p0831,★SN 2019賃貸物件の家賃予測_t9.ipynb,33,function,def convert_to_float(year_month_str):,,37
+p0832,★SN 2019賃貸物件の家賃予測_t9.ipynb,33,control,if pd.isna(year_month_str):,,27
+p0833,★SN 2019賃貸物件の家賃予測_t9.ipynb,33,control,"if year_month_str == ""新築"":",,26
+p0834,★SN 2019賃貸物件の家賃予測_t9.ipynb,33,code,return 0.0 # 新築 → 築0年,,21
+p0835,★SN 2019賃貸物件の家賃予測_t9.ipynb,33,assignment,"year = int(year_month_str.split(""年"")[0])",,40
+p0836,★SN 2019賃貸物件の家賃予測_t9.ipynb,33,assignment,"month = int(year_month_str.split(""年"")[1].replace(""ヶ月"", """"))",,59
+p0837,★SN 2019賃貸物件の家賃予測_t9.ipynb,33,assignment,"total = round(year + month / 12, 2)",,35
+p0838,★SN 2019賃貸物件の家賃予測_t9.ipynb,33,code,"return min(total, 99.0) # 築年数が100年以上なら99.0に制限",,45
+p0839,★SN 2019賃貸物件の家賃予測_t9.ipynb,33,control,except Exception as e:,,22
+p0840,★SN 2019賃貸物件の家賃予測_t9.ipynb,33,code,return None # エラー時は None（またはnp.nan）,,35
+p0841,★SN 2019賃貸物件の家賃予測_t9.ipynb,33,assignment,"all_df[""築年数_float""] = all_df[""築年数""].apply(convert_to_float)",,59
+p0842,★SN 2019賃貸物件の家賃予測_t9.ipynb,36,comment,月単位で区間カテゴリ化,,11
+p0843,★SN 2019賃貸物件の家賃予測_t9.ipynb,36,function,def month_category(months):,,27
+p0844,★SN 2019賃貸物件の家賃予測_t9.ipynb,36,control,if months <= 3:,,15
+p0845,★SN 2019賃貸物件の家賃予測_t9.ipynb,36,code,return '0-3年',,13
+p0846,★SN 2019賃貸物件の家賃予測_t9.ipynb,36,control,elif months <= 10:,,18
+p0847,★SN 2019賃貸物件の家賃予測_t9.ipynb,36,assignment,all_df['築年数_cat'] = all_df['築年数_float'].apply(month_category),,61
+p0848,★SN 2019賃貸物件の家賃予測_t9.ipynb,39,assignment,all_df['築年数_cat_Label'] = le.fit_transform(all_df['築年数_cat']),,61
+p0849,★SN 2019賃貸物件の家賃予測_t9.ipynb,41,assignment,"chikunen_cols = [""築年数_float"",""築年数_cat_Label""]",,45
+p0850,★SN 2019賃貸物件の家賃予測_t9.ipynb,41,comment,"削除カラム""築年数_cat_0-3年"", ""築年数_cat_3-10年"", ""築年数_cat_10-20年"",""築年数_cat_20-40年"", ""築年数_cat_40年以上""",,88
+p0851,★SN 2019賃貸物件の家賃予測_t9.ipynb,42,code,all_df[chikunen_cols],,21
+p0852,★SN 2019賃貸物件の家賃予測_t9.ipynb,46,comment,"""m2"" を含まない行を抽出",,14
+p0853,★SN 2019賃貸物件の家賃予測_t9.ipynb,46,assignment,"invalid_area = all_df[~all_df[""面積""].str.contains(""m2"", na=False)]",,65
+p0854,★SN 2019賃貸物件の家賃予測_t9.ipynb,47,comment,面積の文字列から 'm2' を削除して float に変換,,29
+p0855,★SN 2019賃貸物件の家賃予測_t9.ipynb,47,assignment,"all_df[""面積_float""] = all_df[""面積""].str.replace(""m2"", """").astype(float)",,69
+p0856,★SN 2019賃貸物件の家賃予測_t9.ipynb,49,control,"if all_df.loc[20926, ""面積_float""] == 430.1:",,42
+p0857,★SN 2019賃貸物件の家賃予測_t9.ipynb,49,assignment,"all_df.loc[20926, ""面積_float""] = 40.1",,36
+p0858,★SN 2019賃貸物件の家賃予測_t9.ipynb,58,assignment,"バスあり件数 = all_df[""アクセス""].str.contains(""バス"", na=False).sum()",,58
+p0859,★SN 2019賃貸物件の家賃予測_t9.ipynb,59,comment,徒歩〇分をすべて抽出して最短値を取る関数,,20
+p0860,★SN 2019賃貸物件の家賃予測_t9.ipynb,59,function,def extract_min_walk_time(text):,,32
+p0861,★SN 2019賃貸物件の家賃予測_t9.ipynb,59,assignment,"times = re.findall(r""徒歩(\d+)分"", text)",,37
+p0862,★SN 2019賃貸物件の家賃予測_t9.ipynb,59,assignment,times = [int(t) for t in times],,31
+p0863,★SN 2019賃貸物件の家賃予測_t9.ipynb,59,code,return min(times) if times else None,,36
+p0864,★SN 2019賃貸物件の家賃予測_t9.ipynb,59,assignment,"all_df[""最短徒歩分""] = all_df[""アクセス""].apply(extract_min_walk_time)",,61
+p0865,★SN 2019賃貸物件の家賃予測_t9.ipynb,62,comment,欠損値があれば適切に補完（ここでは仮に最大30分とする）,,28
+p0866,★SN 2019賃貸物件の家賃予測_t9.ipynb,62,assignment,"all_df[""駅距離係数""] = (150 - all_df[""最短徒歩分""])/150",,45
+p0867,★SN 2019賃貸物件の家賃予測_t9.ipynb,64,control,for line in 人気路線:,,17
+p0868,★SN 2019賃貸物件の家賃予測_t9.ipynb,64,assignment,"all_df[f""{line}_フラグ""] = all_df[""アクセス""].fillna("""").str.contains(line).astype(""int8"")",,83
+p0869,★SN 2019賃貸物件の家賃予測_t9.ipynb,65,function,def extract_station_info(text):,,31
+p0870,★SN 2019賃貸物件の家賃予測_t9.ipynb,65,control,if pd.isna(text):,,17
+p0871,★SN 2019賃貸物件の家賃予測_t9.ipynb,65,code,return [None] * 9,,17
+p0872,★SN 2019賃貸物件の家賃予測_t9.ipynb,65,comment,正規化関数：駅名と路線名の ( ) を除去,,21
+p0873,★SN 2019賃貸物件の家賃予測_t9.ipynb,65,function,def normalize(text):,,20
+p0874,★SN 2019賃貸物件の家賃予測_t9.ipynb,65,code,"return re.sub(r""（.*?）|\(.*?\)"", """", text)",,41
+p0875,★SN 2019賃貸物件の家賃予測_t9.ipynb,65,assignment,"pattern = r""([^\s]+?)\s+([^\s]+?)駅\s+徒歩(\d+)分""",,46
+p0876,★SN 2019賃貸物件の家賃予測_t9.ipynb,65,assignment,"matches = re.findall(pattern, text)",,35
+p0877,★SN 2019賃貸物件の家賃予測_t9.ipynb,65,control,for m in matches[:3]:,,21
+p0878,★SN 2019賃貸物件の家賃予測_t9.ipynb,65,assignment,"line, station, walk = m",,23
+p0879,★SN 2019賃貸物件の家賃予測_t9.ipynb,65,code,"results.extend([normalize(line), normalize(station), int(walk)])",,64
+p0880,★SN 2019賃貸物件の家賃予測_t9.ipynb,65,control,while len(results) < 9:,,23
+p0881,★SN 2019賃貸物件の家賃予測_t9.ipynb,65,code,results.append(None),,20
+p0882,★SN 2019賃貸物件の家賃予測_t9.ipynb,65,code,return results,,14
+p0883,★SN 2019賃貸物件の家賃予測_t9.ipynb,65,comment,適用して結合,,6
+p0884,★SN 2019賃貸物件の家賃予測_t9.ipynb,65,assignment,"station_df = all_df[""アクセス""].apply(extract_station_info).apply(pd.Series)",,72
+p0885,★SN 2019賃貸物件の家賃予測_t9.ipynb,65,assignment,station_df.columns = cols,,25
+p0886,★SN 2019賃貸物件の家賃予測_t9.ipynb,65,comment,既に存在するカラムを all_df から削除,,22
+p0887,★SN 2019賃貸物件の家賃予測_t9.ipynb,65,control,for col in station_df.columns:,,30
+p0888,★SN 2019賃貸物件の家賃予測_t9.ipynb,65,assignment,"all_df.drop(columns=col, inplace=True)",,38
+p0889,★SN 2019賃貸物件の家賃予測_t9.ipynb,65,assignment,"all_df = pd.concat([all_df, station_df], axis=1)",,48
+p0890,★SN 2019賃貸物件の家賃予測_t9.ipynb,66,code,all_df[cols],,12
+p0891,★SN 2019賃貸物件の家賃予測_t9.ipynb,69,comment,"路線1から抽出したMAP ""路線2"", ""路線3""用は追加必要",,31
+p0892,★SN 2019賃貸物件の家賃予測_t9.ipynb,70,comment,路線名の正規化処理,,9
+p0893,★SN 2019賃貸物件の家賃予測_t9.ipynb,70,control,"for col in [""路線1"", ""路線2"", ""路線3""]:",,33
+p0894,★SN 2019賃貸物件の家賃予測_t9.ipynb,70,assignment,all_df[col] = all_df[col].replace(route_name_map),,49
+p0895,★SN 2019賃貸物件の家賃予測_t9.ipynb,71,assignment,"all_df[""路線1""].value_counts(dropna=False) #欠損値を除外",,48
+p0896,★SN 2019賃貸物件の家賃予測_t9.ipynb,74,assignment,"all_df[col + ""_code""] = le.fit_transform(all_df[col].fillna(""不明""))",,66
+p0897,★SN 2019賃貸物件の家賃予測_t9.ipynb,75,assignment,"all_df[""最寄駅_徒歩最小""] = all_df[[""徒歩分1"", ""徒歩分2"", ""徒歩分3""]].min(axis=1)",,65
+p0898,★SN 2019賃貸物件の家賃予測_t9.ipynb,75,assignment,"all_df[""駅数""] = all_df[[""駅名1"", ""駅名2"", ""駅名3""]].notnull().sum(axis=1)",,66
+p0899,★SN 2019賃貸物件の家賃予測_t9.ipynb,75,assignment,"all_df[f""{line}_フラグ""] = all_df[[""路線1"", ""路線2"", ""路線3""]].apply(",,60
+p0900,★SN 2019賃貸物件の家賃予測_t9.ipynb,75,assignment,"lambda x: int(line in x.values), axis=1",,39
+p0901,★SN 2019賃貸物件の家賃予測_t9.ipynb,75,control,"for col in [""路線1"", ""路線2"", ""路線3"", ""駅名1"", ""駅名2"", ""駅名3""]:",,54
+p0902,★SN 2019賃貸物件の家賃予測_t9.ipynb,75,assignment,"all_df[""同一駅名フラグ""] = all_df[[""駅名1"", ""駅名2"", ""駅名3""]].nunique(axis=1) < 3",,69
+p0903,★SN 2019賃貸物件の家賃予測_t9.ipynb,76,control,"for i in [1, 2, 3]:",,19
+p0904,★SN 2019賃貸物件の家賃予測_t9.ipynb,76,assignment,"all_df[col_name] = all_df[f""路線{i}""].fillna(""不明"") + ""_"" + all_df[f""駅名{i}""].fillna(""不明"")",,86
+p0905,★SN 2019賃貸物件の家賃予測_t9.ipynb,76,assignment,"all_df[f""{col_name}_code""] = le.fit_transform(all_df[col_name])",,63
+p0906,★SN 2019賃貸物件の家賃予測_t9.ipynb,78,assignment,"all_df[""路線駅1""] = all_df[""路線1""].astype(str) + ""_"" + all_df[""駅名1""].astype(str)",,76
+p0907,★SN 2019賃貸物件の家賃予測_t9.ipynb,80,assignment,"usage_df = usage_df.rename(columns={""駅名"": ""駅名1"", ""乗降客数"": ""乗降客数""})",,65
+p0908,★SN 2019賃貸物件の家賃予測_t9.ipynb,80,comment,駅名を統一（スペース削除・全角→半角など必要に応じて）,,27
+p0909,★SN 2019賃貸物件の家賃予測_t9.ipynb,80,assignment,"usage_df[""駅名1""] = usage_df[""駅名1""].str.strip()",,45
+p0910,★SN 2019賃貸物件の家賃予測_t9.ipynb,80,comment,正規化：人気スコア（0～1）,,14
+p0911,★SN 2019賃貸物件の家賃予測_t9.ipynb,80,assignment,"usage_df[""駅人気スコア""] = usage_df[""乗降客数""] / usage_df[""乗降客数""].max()",,62
+p0912,★SN 2019賃貸物件の家賃予測_t9.ipynb,80,comment,元データ all_df に結合（駅名1でマージ）,,24
+p0913,★SN 2019賃貸物件の家賃予測_t9.ipynb,80,assignment,"usage_df_dedup = usage_df.drop_duplicates(subset=""駅名1"")",,55
+p0914,★SN 2019賃貸物件の家賃予測_t9.ipynb,80,assignment,"all_df = all_df.merge(usage_df_dedup[[""駅名1"", ""駅人気スコア""]], on=""駅名1"", how=""left"")",,78
+p0915,★SN 2019賃貸物件の家賃予測_t9.ipynb,80,comment,欠損値（該当しない駅）は平均値で補完,,18
+p0916,★SN 2019賃貸物件の家賃予測_t9.ipynb,80,assignment,"mean_score = usage_df[""駅人気スコア""].mean()",,38
+p0917,★SN 2019賃貸物件の家賃予測_t9.ipynb,80,assignment,"all_df[""駅人気スコア""] = all_df[""駅人気スコア""].fillna(mean_score)",,54
+p0918,★SN 2019賃貸物件の家賃予測_t9.ipynb,90,comment,東京都以外の行を抽出,,10
+p0919,★SN 2019賃貸物件の家賃予測_t9.ipynb,90,assignment,"non_tokyo = all_df[~all_df[""所在地""].str.startswith(""東京都"", na=False)]",,66
+p0920,★SN 2019賃貸物件の家賃予測_t9.ipynb,91,function,def normalize_address_parts(address):,,37
+p0921,★SN 2019賃貸物件の家賃予測_t9.ipynb,91,control,if pd.isna(address):,,20
+p0922,★SN 2019賃貸物件の家賃予測_t9.ipynb,91,code,"return pd.Series(["""", """"])",,26
+p0923,★SN 2019賃貸物件の家賃予測_t9.ipynb,91,assignment,address = address.translate(str.maketrans({,,43
+p0924,★SN 2019賃貸物件の家賃予測_t9.ipynb,91,assignment,"address = address.replace("" "", "" "") # 全角スペース → 半角",,49
+p0925,★SN 2019賃貸物件の家賃予測_t9.ipynb,91,assignment,address = address.strip(),,25
+p0926,★SN 2019賃貸物件の家賃予測_t9.ipynb,91,assignment,"m = re.match(r""^(.*?丁目)(.+)?$"", address)",,40
+p0927,★SN 2019賃貸物件の家賃予測_t9.ipynb,91,assignment,base = m.group(1).strip(),,25
+p0928,★SN 2019賃貸物件の家賃予測_t9.ipynb,91,assignment,"banchi = m.group(2).strip() if m.group(2) else """"",,49
+p0929,★SN 2019賃貸物件の家賃予測_t9.ipynb,91,comment,番地の余計な語を削除（例：番地、号、地先など）,,23
+p0930,★SN 2019賃貸物件の家賃予測_t9.ipynb,91,assignment,"banchi = re.sub(r""[番地号地先\s]"", """", banchi)",,41
+p0931,★SN 2019賃貸物件の家賃予測_t9.ipynb,91,code,"return pd.Series([base, banchi])",,32
+p0932,★SN 2019賃貸物件の家賃予測_t9.ipynb,91,code,"return pd.Series([address, """"])",,31
+p0933,★SN 2019賃貸物件の家賃予測_t9.ipynb,91,assignment,"all_df[""所在地_clean_banchi""] = all_df[""所在地_clean_banchi""].str.replace(""−"", ""-"", regex=False)",,90
+p0934,★SN 2019賃貸物件の家賃予測_t9.ipynb,91,assignment,"all_df[""所在地_番地""] = all_df[""所在地_clean_base""] + all_df[""所在地_clean_banchi""]",,72
+p0935,★SN 2019賃貸物件の家賃予測_t9.ipynb,93,comment,geopy のジオコーダ初期化（user_agentは適当な文字列でOK）,,37
+p0936,★SN 2019賃貸物件の家賃予測_t9.ipynb,93,comment,タイムアウト時のリトライ対応関数,,16
+p0937,★SN 2019賃貸物件の家賃予測_t9.ipynb,93,comment,データフレームに追加,,10
+p0938,★SN 2019賃貸物件の家賃予測_t9.ipynb,95,assignment,"all_df[""市区町村""] = all_df[""所在地""].str.extract(r""^(?:東京都|神奈川県|千葉県|埼玉県)(.+?[市区町村])"")",,79
+p0939,★SN 2019賃貸物件の家賃予測_t9.ipynb,96,function,def classify_municipality(name):,,32
+p0940,★SN 2019賃貸物件の家賃予測_t9.ipynb,96,control,if pd.isna(name):,,17
+p0941,★SN 2019賃貸物件の家賃予測_t9.ipynb,96,control,"elif ""区"" in name:",,17
+p0942,★SN 2019賃貸物件の家賃予測_t9.ipynb,96,comment,新しい列に分類を格納,,10
+p0943,★SN 2019賃貸物件の家賃予測_t9.ipynb,96,assignment,"all_df[""市区町村区分""] = all_df[""市区町村""].apply(classify_municipality)",,62
+p0944,★SN 2019賃貸物件の家賃予測_t9.ipynb,97,assignment,"all_df[""市区町村""].value_counts(dropna=True)",,40
+p0945,★SN 2019賃貸物件の家賃予測_t9.ipynb,98,assignment,"all_df[""市区町村_code""] = le1.fit_transform(all_df[""市区町村""])",,55
+p0946,★SN 2019賃貸物件の家賃予測_t9.ipynb,101,comment,○丁目までは残して、それ以降を削除（番地など）,,23
+p0947,★SN 2019賃貸物件の家賃予測_t9.ipynb,101,assignment,"all_df[""所在地_clean""] = all_df[""所在地""].str.replace(",,48
+p0948,★SN 2019賃貸物件の家賃予測_t9.ipynb,101,assignment,"r""([０-９0-9一二三四五六七八九十]+丁目)[^、\s]*"", r""\1"", regex=True",,52
+p0949,★SN 2019賃貸物件の家賃予測_t9.ipynb,101,assignment,"all_df[""所在地_clean""] = all_df[""所在地_clean""].str.replace(r""(\d+-\d+.*)"", """", regex=True)",,85
+p0950,★SN 2019賃貸物件の家賃予測_t9.ipynb,101,import,import hashlib,,14
+p0951,★SN 2019賃貸物件の家賃予測_t9.ipynb,101,function,def stable_hash(text):,,22
+p0952,★SN 2019賃貸物件の家賃予測_t9.ipynb,101,code,return 0,,8
+p0953,★SN 2019賃貸物件の家賃予測_t9.ipynb,101,assignment,text = str(text),,16
+p0954,★SN 2019賃貸物件の家賃予測_t9.ipynb,101,code,"return int(hashlib.md5(text.encode()).hexdigest(), 16) % (23 ** 9) # 10桁以内の整数に抑える",,81
+p0955,★SN 2019賃貸物件の家賃予測_t9.ipynb,101,assignment,"all_df[""所在地_hash""] = all_df[""所在地_clean""].astype(str).apply(stable_hash).astype(""int64"")",,87
+p0956,★SN 2019賃貸物件の家賃予測_t9.ipynb,107,comment,平均賃料のCSVを読み込み,,13
+p0957,★SN 2019賃貸物件の家賃予測_t9.ipynb,107,assignment,"avg_rent_df = pd.read_csv(Paths.P + ""/data/区の平均賃料.csv"")",,55
+p0958,★SN 2019賃貸物件の家賃予測_t9.ipynb,107,comment,金額の「万円」を取り除いて数値化,,16
+p0959,★SN 2019賃貸物件の家賃予測_t9.ipynb,107,assignment,"avg_rent_df[""平均賃料""] = avg_rent_df[""平均賃料""].replace(""万円"", """", regex=True).astype(float)",,85
+p0960,★SN 2019賃貸物件の家賃予測_t9.ipynb,107,comment,マッピング辞書を作成,,10
+p0961,★SN 2019賃貸物件の家賃予測_t9.ipynb,107,assignment,"rent_mapping = dict(zip(avg_rent_df[""市区町村""], avg_rent_df[""平均賃料""]))",,66
+p0962,★SN 2019賃貸物件の家賃予測_t9.ipynb,107,comment,all_df に新しい列を追加,,15
+p0963,★SN 2019賃貸物件の家賃予測_t9.ipynb,107,assignment,"all_df[""区平均賃料""] = all_df[""市区町村""].map(rent_mapping)",,50
+p0964,★SN 2019賃貸物件の家賃予測_t9.ipynb,110,assignment,"kmeans = KMeans(n_clusters=3, random_state=0)",,45
+p0965,★SN 2019賃貸物件の家賃予測_t9.ipynb,110,assignment,"all_df[""地価グループ""] = kmeans.fit_predict(all_df[[""区平均賃料""]])",,56
+p0966,★SN 2019賃貸物件の家賃予測_t9.ipynb,112,comment,公示地価平均のCSVを読み込み,,15
+p0967,★SN 2019賃貸物件の家賃予測_t9.ipynb,112,comment,"kouji_df[""公示地価平均""] = kouji_df[""公示地価平均""].apply(extract_number)",,61
+p0968,★SN 2019賃貸物件の家賃予測_t9.ipynb,113,function,def extract_number(text):,,25
+p0969,★SN 2019賃貸物件の家賃予測_t9.ipynb,113,assignment,"match = re.match(r""(\d+)万(\d+)"", text)",,38
+p0970,★SN 2019賃貸物件の家賃予測_t9.ipynb,113,control,if match:,,9
+p0971,★SN 2019賃貸物件の家賃予測_t9.ipynb,113,assignment,man = int(match.group(1)),,25
+p0972,★SN 2019賃貸物件の家賃予測_t9.ipynb,113,code,return man * 10_000 + rest,,26
+p0973,★SN 2019賃貸物件の家賃予測_t9.ipynb,113,assignment,"digits = re.findall(r""\d+"", str(text))",,38
+p0974,★SN 2019賃貸物件の家賃予測_t9.ipynb,113,code,"return int("""".join(digits)) if digits else None",,47
+p0975,★SN 2019賃貸物件の家賃予測_t9.ipynb,113,assignment,"kouji_df[""土地価格相場""] = kouji_df[""土地価格相場""].apply(extract_number)",,61
+p0976,★SN 2019賃貸物件の家賃予測_t9.ipynb,115,comment,市区町村の空白を削除（前後のスペースなどを除去）,,24
+p0977,★SN 2019賃貸物件の家賃予測_t9.ipynb,115,assignment,"all_df[""H30地価公示""] = all_df[""市区町村""].map(kouji_mapping)",,53
+p0978,★SN 2019賃貸物件の家賃予測_t9.ipynb,117,code,"all_df[""市区町村""].unique()",,23
+p0979,★SN 2019賃貸物件の家賃予測_t9.ipynb,122,comment,"""区市町村名""と""地番""を連結して新しい列 ""住所"" を作成",,30
+p0980,★SN 2019賃貸物件の家賃予測_t9.ipynb,122,comment,「〇〇町」以降の文字を削除（〇〇町まで残す）,,22
+p0981,★SN 2019賃貸物件の家賃予測_t9.ipynb,122,assignment,"h30_kouji_chiten[""区_番地_clean""] = h30_kouji_chiten[""区_番地_clean""].apply(",,70
+p0982,★SN 2019賃貸物件の家賃予測_t9.ipynb,122,code,"lambda x: x if str(x).startswith(""東京都"") else ""東京都"" + str(x)",,59
+p0983,★SN 2019賃貸物件の家賃予測_t9.ipynb,122,assignment,"all_df[""H30地価公示_num""] = pd.to_numeric(all_df[""H30地価公示""], errors=""coerce"")",,73
+p0984,★SN 2019賃貸物件の家賃予測_t9.ipynb,128,assignment,"all_df[""H30地価公示_統合""] = all_df[""H30地価公示""].combine_first(all_df[""H30地価公示詳細""])",,75
+p0985,★SN 2019賃貸物件の家賃予測_t9.ipynb,129,assignment,"all_df[""H30地価公示_統合""] = all_df[""H30地価公示""].where(",,47
+p0986,★SN 2019賃貸物件の家賃予測_t9.ipynb,129,code,"all_df[""H30地価公示詳細""].isna(), all_df[""H30地価公示詳細""]",,47
+p0987,★SN 2019賃貸物件の家賃予測_t9.ipynb,132,assignment,"all_df[""H30地価公示_統合""] = all_df[""H30地価公示_統合""].astype(float)",,57
+p0988,★SN 2019賃貸物件の家賃予測_t9.ipynb,134,assignment,"address_cols = [""所在地_hash"",""市区町村_code"",""区平均賃料"",""地価グループ"",""H30地価公示_統合""]",,69
+p0989,★SN 2019賃貸物件の家賃予測_t9.ipynb,134,comment,"除外したカラム ""区公示地価平均"" ,""区土地価格相場"",""H30地価公示"",""所在地_番地""",,47
+p0990,★SN 2019賃貸物件の家賃予測_t9.ipynb,138,assignment,"all_df.loc[39953, ""間取り""] = ""1R""",,31
+p0991,★SN 2019賃貸物件の家賃予測_t9.ipynb,139,code,"""1R"": 1.0, ""1K"": 2.0, ""1DK"": 2.5, ""1LDK"": 3.0, ""1LDK+S(納戸)"": 3.5,",,65
+p0992,★SN 2019賃貸物件の家賃予測_t9.ipynb,139,code,"""1LK"": 2.5, ""1LK+S(納戸)"": 3.0, ""1DK+S(納戸)"": 3.0, ""1K+S(納戸)"": 2.5,",,64
+p0993,★SN 2019賃貸物件の家賃予測_t9.ipynb,139,code,"""2LDK"": 4.5, ""2LDK+S(納戸)"": 5.0, ""2R"": 1.0, #2.0",,47
+p0994,★SN 2019賃貸物件の家賃予測_t9.ipynb,139,code,"""3LDK"": 5.5, ""3LDK+S(納戸)"": 6.0,",,31
+p0995,★SN 2019賃貸物件の家賃予測_t9.ipynb,139,code,"""6DK"": 7.5, ""6LDK"": 8.0, ""6LDK+S(納戸)"": 8.5,",,43
+p0996,★SN 2019賃貸物件の家賃予測_t9.ipynb,139,code,"""6K"": 6.5, ""8LDK"": 9.0, ""11R"": 1.0",,34
+p0997,★SN 2019賃貸物件の家賃予測_t9.ipynb,140,function,def normalize_madori(m):,,24
+p0998,★SN 2019賃貸物件の家賃予測_t9.ipynb,140,control,if pd.isna(m):,,14
+p0999,★SN 2019賃貸物件の家賃予測_t9.ipynb,140,assignment,"m = unicodedata.normalize(""NFKC"", m.upper()) # 全角→半角 & 大文字化",,59
+p1000,★SN 2019賃貸物件の家賃予測_t9.ipynb,140,code,return m.strip(),,16
+p1001,★SN 2019賃貸物件の家賃予測_t9.ipynb,140,assignment,"all_df[""間取り_normalized""] = all_df[""間取り""].apply(normalize_madori)",,64
+p1002,★SN 2019賃貸物件の家賃予測_t9.ipynb,140,assignment,"all_df[""間取りスコア2""] = all_df[""間取り_normalized""].map(madori_score)",,62
+p1003,★SN 2019賃貸物件の家賃予測_t9.ipynb,143,comment,間取りから部屋数相当を計算する関数,,17
+p1004,★SN 2019賃貸物件の家賃予測_t9.ipynb,143,function,def estimate_room_count(layout):,,32
+p1005,★SN 2019賃貸物件の家賃予測_t9.ipynb,143,control,if pd.isna(layout):,,19
+p1006,★SN 2019賃貸物件の家賃予測_t9.ipynb,143,code,return np.nan,,13
+p1007,★SN 2019賃貸物件の家賃予測_t9.ipynb,143,assignment,layout = layout.upper(),,23
+p1008,★SN 2019賃貸物件の家賃予測_t9.ipynb,143,assignment,"match = re.match(r""(\d+)"", layout)",,34
+p1009,★SN 2019賃貸物件の家賃予測_t9.ipynb,143,assignment,room_num = int(match.group(1)) if match else 1,,46
+p1010,★SN 2019賃貸物件の家賃予測_t9.ipynb,143,control,"if ""LDK+S"" in layout:",,21
+p1011,★SN 2019賃貸物件の家賃予測_t9.ipynb,143,control,"elif ""LDK"" in layout:",,21
+p1012,★SN 2019賃貸物件の家賃予測_t9.ipynb,143,code,return room_num + score,,23
+p1013,★SN 2019賃貸物件の家賃予測_t9.ipynb,143,assignment,"all_df[""部屋数換算""] = all_df[""間取り""].apply(estimate_room_count)",,58
+p1014,★SN 2019賃貸物件の家賃予測_t9.ipynb,146,function,def layout_score_simple(layout):,,32
+p1015,★SN 2019賃貸物件の家賃予測_t9.ipynb,146,control,if '1R' in layout:,,18
+p1016,★SN 2019賃貸物件の家賃予測_t9.ipynb,146,control,elif '1K' in layout or '1DK' in layout:,,39
+p1017,★SN 2019賃貸物件の家賃予測_t9.ipynb,146,control,elif '3LDK' in layout or '4K' in layout or '4LDK' in layout:,,60
+p1018,★SN 2019賃貸物件の家賃予測_t9.ipynb,146,code,return 3 # その他は中間スコア,,20
+p1019,★SN 2019賃貸物件の家賃予測_t9.ipynb,146,assignment,all_df['間取りスコア'] = all_df['間取り'].apply(layout_score_simple),,59
+p1020,★SN 2019賃貸物件の家賃予測_t9.ipynb,147,comment,間取り特徴量を抽出する関数,,13
+p1021,★SN 2019賃貸物件の家賃予測_t9.ipynb,147,function,def extract_madori_features(madori):,,36
+p1022,★SN 2019賃貸物件の家賃予測_t9.ipynb,147,control,if pd.isna(madori):,,19
+p1023,★SN 2019賃貸物件の家賃予測_t9.ipynb,147,code,"return pd.Series([np.nan, 0, 0, 0, 0])",,38
+p1024,★SN 2019賃貸物件の家賃予測_t9.ipynb,147,comment,"部屋数の抽出（1Rは""1""と見なす）",,18
+p1025,★SN 2019賃貸物件の家賃予測_t9.ipynb,147,assignment,"match = re.match(r""(\d+)"", madori)",,34
+p1026,★SN 2019賃貸物件の家賃予測_t9.ipynb,147,assignment,"is_K = int(""K"" in madori and ""DK"" not in madori and ""LDK"" not in madori)",,72
+p1027,★SN 2019賃貸物件の家賃予測_t9.ipynb,147,assignment,"is_DK = int(""DK"" in madori and ""LDK"" not in madori)",,51
+p1028,★SN 2019賃貸物件の家賃予測_t9.ipynb,147,assignment,"is_LDK = int(""LDK"" in madori)",,29
+p1029,★SN 2019賃貸物件の家賃予測_t9.ipynb,147,assignment,"has_S = int(""S"" in madori or ""納戸"" in madori)",,44
+p1030,★SN 2019賃貸物件の家賃予測_t9.ipynb,147,code,"return pd.Series([rooms, is_K, is_DK, is_LDK, has_S])",,53
+p1031,★SN 2019賃貸物件の家賃予測_t9.ipynb,147,comment,適用して特徴量を生成し all_df に追加,,22
+p1032,★SN 2019賃貸物件の家賃予測_t9.ipynb,147,comment,LightGBM用に int8 に変換（欠損ある部屋数は Int8）,,34
+p1033,★SN 2019賃貸物件の家賃予測_t9.ipynb,148,assignment,"madori_cols = [""部屋数"", ""Kフラグ"", ""DKフラグ"", ""LDKフラグ"",]",,49
+p1034,★SN 2019賃貸物件の家賃予測_t9.ipynb,149,code,"all_df [""部屋数""]",,14
+p1035,★SN 2019賃貸物件の家賃予測_t9.ipynb,150,assignment,"sns.boxplot(x=all_df[""間取りスコア2""], y=all_df[""面積_float""])",,54
+p1036,★SN 2019賃貸物件の家賃予測_t9.ipynb,151,assignment,"all_df[all_df[""面積_float""] >= 400]",,33
+p1037,★SN 2019賃貸物件の家賃予測_t9.ipynb,155,comment,欠損値の件数を確認,,9
+p1038,★SN 2019賃貸物件の家賃予測_t9.ipynb,158,comment,スコア辞書：人気順（自由に調整可）,,17
+p1039,★SN 2019賃貸物件の家賃予測_t9.ipynb,158,comment,方角スコアを付与（欠損・未定義を -1 に）,,22
+p1040,★SN 2019賃貸物件の家賃予測_t9.ipynb,158,function,def get_direction_score(direction):,,35
+p1041,★SN 2019賃貸物件の家賃予測_t9.ipynb,158,control,if pd.isna(direction):,,22
+p1042,★SN 2019賃貸物件の家賃予測_t9.ipynb,158,code,return 2 # 欠損値に対してのスコア（任意）,,26
+p1043,★SN 2019賃貸物件の家賃予測_t9.ipynb,158,code,"return direction_score.get(direction, 2) # 辞書にない場合も -1",,54
+p1044,★SN 2019賃貸物件の家賃予測_t9.ipynb,158,assignment,"all_df[""方角スコア""] = all_df[""方角""].apply(get_direction_score)",,57
+p1045,★SN 2019賃貸物件の家賃予測_t9.ipynb,162,comment,方角に関係するカラム名を抽出,,14
+p1046,★SN 2019賃貸物件の家賃予測_t9.ipynb,168,function,def correct_floors(text):,,25
+p1047,★SN 2019賃貸物件の家賃予測_t9.ipynb,168,comment,正規表現で「所在階」と「建物階数」を抽出,,20
+p1048,★SN 2019賃貸物件の家賃予測_t9.ipynb,168,assignment,"match = re.match(r'(\d+)階／(\d+)階建(.*)', str(text))",,50
+p1049,★SN 2019賃貸物件の家賃予測_t9.ipynb,168,assignment,extra_info = match.group(3) # 地下階情報など,,37
+p1050,★SN 2019賃貸物件の家賃予測_t9.ipynb,168,control,if current_floor > total_floors:,,32
+p1051,★SN 2019賃貸物件の家賃予測_t9.ipynb,168,code,return corrected,,16
+p1052,★SN 2019賃貸物件の家賃予測_t9.ipynb,168,code,return text,,11
+p1053,★SN 2019賃貸物件の家賃予測_t9.ipynb,168,code,return text # パターンに合わない場合はそのまま,,30
+p1054,★SN 2019賃貸物件の家賃予測_t9.ipynb,168,assignment,all_df['所在階_corrected'] = all_df['所在階'].apply(correct_floors),,61
+p1055,★SN 2019賃貸物件の家賃予測_t9.ipynb,168,comment,修正されたデータの例を確認,,13
+p1056,★SN 2019賃貸物件の家賃予測_t9.ipynb,168,assignment,corrected_rows = all_df[all_df['所在階'] != all_df['所在階_corrected']],,65
+p1057,★SN 2019賃貸物件の家賃予測_t9.ipynb,169,assignment,"地下あり_df = all_df[all_df[""所在階_corrected""].str.contains(""地下"", na=False)]",,70
+p1058,★SN 2019賃貸物件の家賃予測_t9.ipynb,170,function,def parse_floor_info(text):,,27
+p1059,★SN 2019賃貸物件の家賃予測_t9.ipynb,170,code,"return pd.Series([np.nan, np.nan, 0, 0])",,40
+p1060,★SN 2019賃貸物件の家賃予測_t9.ipynb,170,assignment,text = text.strip(),,19
+p1061,★SN 2019賃貸物件の家賃予測_t9.ipynb,170,assignment,"has_basement = int(""地下"" in text)",,32
+p1062,★SN 2019賃貸物件の家賃予測_t9.ipynb,170,control,if match.group(1): # 地下の場合,,26
+p1063,★SN 2019賃貸物件の家賃予測_t9.ipynb,170,assignment,current_floor = -int(match.group(2)) if match.group(2) else np.nan,,66
+p1064,★SN 2019賃貸物件の家賃予測_t9.ipynb,170,control,else: # 通常の階,,12
+p1065,★SN 2019賃貸物件の家賃予測_t9.ipynb,170,assignment,current_floor = int(match.group(2)) if match.group(2) else np.nan,,65
+p1066,★SN 2019賃貸物件の家賃予測_t9.ipynb,170,assignment,is_top = int(current_floor == total_floors) if not np.isnan(current_floor) else 0,,81
+p1067,★SN 2019賃貸物件の家賃予測_t9.ipynb,170,code,"return pd.Series([current_floor, total_floors, is_top, has_basement])",,69
+p1068,★SN 2019賃貸物件の家賃予測_t9.ipynb,170,control,"if ""／"" not in text or text.startswith(""／""):",,43
+p1069,★SN 2019賃貸物件の家賃予測_t9.ipynb,170,control,if match2:,,10
+p1070,★SN 2019賃貸物件の家賃予測_t9.ipynb,170,assignment,total_floors = int(match2.group(1)),,35
+p1071,★SN 2019賃貸物件の家賃予測_t9.ipynb,170,assignment,current_floor = np.nan # 所在階は不明,,31
+p1072,★SN 2019賃貸物件の家賃予測_t9.ipynb,170,assignment,is_top = 0 # 所在階が不明なので最上階フラグは0,,30
+p1073,★SN 2019賃貸物件の家賃予測_t9.ipynb,170,code,"return pd.Series([np.nan, np.nan, 0, has_basement])",,51
+p1074,★SN 2019賃貸物件の家賃予測_t9.ipynb,171,comment,所在階_num の欠損値をまず建物階数の半分に置き換え,,27
+p1075,★SN 2019賃貸物件の家賃予測_t9.ipynb,171,comment,まだ欠損が残っている場合は 1 に置き換え,,21
+p1076,★SN 2019賃貸物件の家賃予測_t9.ipynb,174,code,"all_df[[""所在階_num"", ""建物階数"", ""最上階フラグ"", ""地下フラグ""]]",,46
+p1077,★SN 2019賃貸物件の家賃予測_t9.ipynb,175,assignment,"bins = [-2, 0, 1, 3, 6, np.inf] # -2以下, 0〜1, 2〜3, 4〜6, 7以上",,58
+p1078,★SN 2019賃貸物件の家賃予測_t9.ipynb,175,assignment,"labels = [-1, 0, 1, 2, 3] # 地下/不明, 1階, 中層, やや高層, 高層",,51
+p1079,★SN 2019賃貸物件の家賃予測_t9.ipynb,175,assignment,"all_df[""所在階ビン""] = pd.cut(all_df[""所在階_num""], bins=bins, labels=labels)",,69
+p1080,★SN 2019賃貸物件の家賃予測_t9.ipynb,175,comment,NaN を -1 に置き換え（-1 がすでにラベルに含まれているので add_categories 不要）,,53
+p1081,★SN 2019賃貸物件の家賃予測_t9.ipynb,175,assignment,"all_df[""所在階ビン""] = all_df[""所在階ビン""].fillna(-1).astype(""int8"")",,59
+p1082,★SN 2019賃貸物件の家賃予測_t9.ipynb,176,assignment,"floor_cols = [""所在階ビン""]",,22
+p1083,★SN 2019賃貸物件の家賃予測_t9.ipynb,178,comment,特徴量作成用関数（NaNも対応）,,16
+p1084,★SN 2019賃貸物件の家賃予測_t9.ipynb,178,comment,特徴量の DataFrame を作成,,18
+p1085,★SN 2019賃貸物件の家賃予測_t9.ipynb,178,comment,元データフレームと結合,,11
+p1086,★SN 2019賃貸物件の家賃予測_t9.ipynb,178,comment,LightGBM用：int型にしておく（int8にしてメモリ削減もOK）,,36
+p1087,★SN 2019賃貸物件の家賃予測_t9.ipynb,179,function,def extract_bath_toilet_features(text):,,39
+p1088,★SN 2019賃貸物件の家賃予測_t9.ipynb,179,code,return pd.Series({feature: int(feature in text) for feature in bath_toilet_features}),,85
+p1089,★SN 2019賃貸物件の家賃予測_t9.ipynb,179,assignment,"bath_toilet_df = all_df[""バス・トイレ""].apply(extract_bath_toilet_features)",,69
+p1090,★SN 2019賃貸物件の家賃予測_t9.ipynb,179,comment,すでに存在するカラムがあれば削除,,16
+p1091,★SN 2019賃貸物件の家賃予測_t9.ipynb,179,control,for col in bath_toilet_features:,,32
+p1092,★SN 2019賃貸物件の家賃予測_t9.ipynb,179,assignment,"all_df.drop(columns=[col], inplace=True)",,40
+p1093,★SN 2019賃貸物件の家賃予測_t9.ipynb,179,assignment,"all_df = pd.concat([all_df, bath_toilet_df], axis=1)",,52
+p1094,★SN 2019賃貸物件の家賃予測_t9.ipynb,179,comment,LightGBM用：int型に変換（int8でメモリ効率化）,,30
+p1095,★SN 2019賃貸物件の家賃予測_t9.ipynb,179,assignment,all_df[bath_toilet_features] = all_df[bath_toilet_features].astype('int8'),,74
+p1096,★SN 2019賃貸物件の家賃予測_t9.ipynb,180,code,all_df[bath_toilet_features],,28
+p1097,★SN 2019賃貸物件の家賃予測_t9.ipynb,181,comment,賃料を含むデータフレームを作成,,15
+p1098,★SN 2019賃貸物件の家賃予測_t9.ipynb,181,assignment,correlation_df = all_df[bath_toilet_features].copy(),,52
+p1099,★SN 2019賃貸物件の家賃予測_t9.ipynb,181,assignment,"correlation_df = correlation_df[~correlation_df[""賃料""].isnull()]",,63
+p1100,★SN 2019賃貸物件の家賃予測_t9.ipynb,181,assignment,correlation_matrix = correlation_df.corr(),,42
+p1101,★SN 2019賃貸物件の家賃予測_t9.ipynb,181,assignment,"sns.heatmap(correlation_matrix, annot=True, fmt="".2f"", cmap=""coolwarm"", square=True)",,84
+p1102,★SN 2019賃貸物件の家賃予測_t9.ipynb,187,assignment,"bath_toilet_cols = [""専用バス"", ""専用トイレ"", ""バス・トイレ別"", ""シャワー"",",,55
+p1103,★SN 2019賃貸物件の家賃予測_t9.ipynb,187,comment,"削除カラム ""バス設備同時"",,""バス設備いずれか",,25
+p1104,★SN 2019賃貸物件の家賃予測_t9.ipynb,190,comment,LightGBM用に型変換（int8）,,19
+p1105,★SN 2019賃貸物件の家賃予測_t9.ipynb,191,function,def extract_kitchen_combined_features(text):,,44
+p1106,★SN 2019賃貸物件の家賃予測_t9.ipynb,191,code,return pd.Series({,,18
+p1107,★SN 2019賃貸物件の家賃予測_t9.ipynb,191,code,"""コンロタイプ"": int(any(f in text for f in conro_types)),",,51
+p1108,★SN 2019賃貸物件の家賃予測_t9.ipynb,191,code,"""コンロ設置可"": int(any(f in text for f in conro_installables)),",,58
+p1109,★SN 2019賃貸物件の家賃予測_t9.ipynb,191,code,"""高機能キッチン"": int(any(f in text for f in advanced_kitchens)),",,58
+p1110,★SN 2019賃貸物件の家賃予測_t9.ipynb,191,code,"""給湯フラグ"": int(""給湯"" in text),",,27
+p1111,★SN 2019賃貸物件の家賃予測_t9.ipynb,191,code,"""冷蔵庫フラグ"": int(""冷蔵庫あり"" in text)",,30
+p1112,★SN 2019賃貸物件の家賃予測_t9.ipynb,191,assignment,"kitchen_flags_df = all_df[""キッチン""].apply(extract_kitchen_combined_features)",,74
+p1113,★SN 2019賃貸物件の家賃予測_t9.ipynb,191,control,for col in kitchen_flags_df.columns:,,36
+p1114,★SN 2019賃貸物件の家賃予測_t9.ipynb,191,assignment,"all_df = pd.concat([all_df, kitchen_flags_df], axis=1)",,54
+p1115,★SN 2019賃貸物件の家賃予測_t9.ipynb,191,assignment,kitchen_cols = kitchen_flags_df.columns.tolist(),,48
+p1116,★SN 2019賃貸物件の家賃予測_t9.ipynb,191,assignment,"all_df[kitchen_cols] = all_df[kitchen_cols].astype(""int8"")",,58
+p1117,★SN 2019賃貸物件の家賃予測_t9.ipynb,192,code,all_df[kitchen_cols],,20
+p1118,★SN 2019賃貸物件の家賃予測_t9.ipynb,193,assignment,correlation_df = all_df[kitchen_cols].copy(),,44
+p1119,★SN 2019賃貸物件の家賃予測_t9.ipynb,195,comment,放送・通信列の正規化：\t、半角スペース、全角スペースを削除,,30
+p1120,★SN 2019賃貸物件の家賃予測_t9.ipynb,195,assignment,"all_df[""放送・通信_clean""] = (",,25
+p1121,★SN 2019賃貸物件の家賃予測_t9.ipynb,195,code,".fillna("""") # 欠損を空文字で埋める",,24
+p1122,★SN 2019賃貸物件の家賃予測_t9.ipynb,195,assignment,".str.replace(""\t"", """", regex=False)",,35
+p1123,★SN 2019賃貸物件の家賃予測_t9.ipynb,195,assignment,".str.replace("" "", """", regex=False) # 全角スペース",,43
+p1124,★SN 2019賃貸物件の家賃予測_t9.ipynb,196,comment,欠損を除いておく,,8
+p1125,★SN 2019賃貸物件の家賃予測_t9.ipynb,196,comment,"スペースを除去して ""／"" で分割 → フラットなリストに展開",,31
+p1126,★SN 2019賃貸物件の家賃予測_t9.ipynb,196,assignment,"items = broadcast_data.str.replace("" "", """").str.split(""／"").explode()",,68
+p1127,★SN 2019賃貸物件の家賃予測_t9.ipynb,196,comment,ユニークな値を抽出してソート,,14
+p1128,★SN 2019賃貸物件の家賃予測_t9.ipynb,196,assignment,unique_items = sorted(items.dropna().unique()),,46
+p1129,★SN 2019賃貸物件の家賃予測_t9.ipynb,197,comment,フラグ化関数,,6
+p1130,★SN 2019賃貸物件の家賃予測_t9.ipynb,197,comment,元のデータフレームに結合,,12
+p1131,★SN 2019賃貸物件の家賃予測_t9.ipynb,197,comment,LightGBMなどで扱いやすく int8 に変換,,25
+p1132,★SN 2019賃貸物件の家賃予測_t9.ipynb,198,function,def extract_broadcast_flags(text):,,34
+p1133,★SN 2019賃貸物件の家賃予測_t9.ipynb,198,code,return pd.Series({feature: int(feature in text) for feature in broadcast_features}),,83
+p1134,★SN 2019賃貸物件の家賃予測_t9.ipynb,198,assignment,"broadcast_flags_df = all_df[""放送・通信_clean""].apply(extract_broadcast_flags)",,73
+p1135,★SN 2019賃貸物件の家賃予測_t9.ipynb,198,comment,既存カラムを削除（あれば）,,13
+p1136,★SN 2019賃貸物件の家賃予測_t9.ipynb,198,control,for col in broadcast_features:,,30
+p1137,★SN 2019賃貸物件の家賃予測_t9.ipynb,198,assignment,"all_df = pd.concat([all_df, broadcast_flags_df], axis=1)",,56
+p1138,★SN 2019賃貸物件の家賃予測_t9.ipynb,198,comment,int8 に変換（LightGBM対応）,,20
+p1139,★SN 2019賃貸物件の家賃予測_t9.ipynb,198,assignment,"all_df[broadcast_features] = all_df[broadcast_features].astype(""int8"")",,70
+p1140,★SN 2019賃貸物件の家賃予測_t9.ipynb,199,code,all_df[broadcast_features],,26
+p1141,★SN 2019賃貸物件の家賃予測_t9.ipynb,202,comment,室内設備の正規化：\t、半角スペース、全角スペースを削除,,28
+p1142,★SN 2019賃貸物件の家賃予測_t9.ipynb,203,comment,室内設備列の正規化：タブ削除、全角スペース削除、条件付きで半角スペースを／に置換,,40
+p1143,★SN 2019賃貸物件の家賃予測_t9.ipynb,203,code,".fillna("""") # 欠損を空文字に",,21
+p1144,★SN 2019賃貸物件の家賃予測_t9.ipynb,203,assignment,".str.replace(""／\t"", ""／"", regex=False) # タブ削除",,44
+p1145,★SN 2019賃貸物件の家賃予測_t9.ipynb,203,assignment,".str.replace("" "", """", regex=False) # 全角スペース削除",,45
+p1146,★SN 2019賃貸物件の家賃予測_t9.ipynb,203,assignment,".str.replace(r""(?<!／) (?!／)"", ""／"", regex=True) # 条件：前後が「／」でない半角スペースのみ→「／」に",,74
+p1147,★SN 2019賃貸物件の家賃予測_t9.ipynb,203,assignment,".str.replace(""／{2,}"", ""／"", regex=True)",,38
+p1148,★SN 2019賃貸物件の家賃予測_t9.ipynb,206,function,def extract_interior_flags(text):,,33
+p1149,★SN 2019賃貸物件の家賃予測_t9.ipynb,206,code,return pd.Series({feature: int(feature in text) for feature in interior_features}),,82
+p1150,★SN 2019賃貸物件の家賃予測_t9.ipynb,206,assignment,"interior_flags_df = all_df[""室内設備_clean""].apply(extract_interior_flags)",,70
+p1151,★SN 2019賃貸物件の家賃予測_t9.ipynb,206,assignment,"all_df = pd.concat([all_df, interior_flags_df], axis=1)",,55
+p1152,★SN 2019賃貸物件の家賃予測_t9.ipynb,206,assignment,"all_df[interior_features] = all_df[interior_features].astype(""int8"")",,68
+p1153,★SN 2019賃貸物件の家賃予測_t9.ipynb,207,code,all_df[interior_features],,25
+p1154,★SN 2019賃貸物件の家賃予測_t9.ipynb,209,function,def extract_parking_info(text):,,31
+p1155,★SN 2019賃貸物件の家賃予測_t9.ipynb,209,code,"return pd.Series({""駐車場_スコア"": np.nan, ""駐車場_料金"": np.nan, ""駐車場_距離"": np.nan})",,73
+p1156,★SN 2019賃貸物件の家賃予測_t9.ipynb,209,comment,空白を正規化（全角スペースやタブなど）,,19
+p1157,★SN 2019賃貸物件の家賃予測_t9.ipynb,209,assignment,"text = re.sub(r""\s+"", "" "", text.replace("" "", "" "")).strip()",,58
+p1158,★SN 2019賃貸物件の家賃予測_t9.ipynb,209,assignment,score = np.nan,,14
+p1159,★SN 2019賃貸物件の家賃予測_t9.ipynb,209,control,"if ""駐車場 空有"" in text:",,20
+p1160,★SN 2019賃貸物件の家賃予測_t9.ipynb,209,control,"elif ""駐車場 近隣"" in text:",,22
+p1161,★SN 2019賃貸物件の家賃予測_t9.ipynb,209,assignment,"price_match = re.search(r""駐車場.*?([0-9,]+)円"", text)",,50
+p1162,★SN 2019賃貸物件の家賃予測_t9.ipynb,209,assignment,"price = int(price_match.group(1).replace("","", """")) if price_match else np.nan",,77
+p1163,★SN 2019賃貸物件の家賃予測_t9.ipynb,209,assignment,distance = int(distance_match.group(1)) if distance_match else np.nan,,69
+p1164,★SN 2019賃貸物件の家賃予測_t9.ipynb,209,code,"""駐車場_スコア"": score,",,17
+p1165,★SN 2019賃貸物件の家賃予測_t9.ipynb,209,code,"""駐車場_料金"": price,",,16
+p1166,★SN 2019賃貸物件の家賃予測_t9.ipynb,209,code,"""駐車場_距離"": distance",,18
+p1167,★SN 2019賃貸物件の家賃予測_t9.ipynb,210,comment,すでにカラムが存在する場合は削除,,16
+p1168,★SN 2019賃貸物件の家賃予測_t9.ipynb,210,comment,駐車場情報を抽出して結合,,12
+p1169,★SN 2019賃貸物件の家賃予測_t9.ipynb,210,assignment,"parking_info_df = all_df[""駐車場""].apply(extract_parking_info)",,59
+p1170,★SN 2019賃貸物件の家賃予測_t9.ipynb,210,assignment,"all_df = pd.concat([all_df, parking_info_df], axis=1)",,53
+p1171,★SN 2019賃貸物件の家賃予測_t9.ipynb,210,comment,データ型をInt8に変換（欠損値対応）,,19
+p1172,★SN 2019賃貸物件の家賃予測_t9.ipynb,211,code,"all_df[[""駐車場_スコア""]]",,19
+p1173,★SN 2019賃貸物件の家賃予測_t9.ipynb,213,comment,距離として抽出したい施設,,12
+p1174,★SN 2019賃貸物件の家賃予測_t9.ipynb,213,function,def extract_facility_features(text):,,36
+p1175,★SN 2019賃貸物件の家賃予測_t9.ipynb,213,control,for fac in target_facilities:,,29
+p1176,★SN 2019賃貸物件の家賃予測_t9.ipynb,213,assignment,"matches = re.findall(fr""【{fac}】\s*(\d+)m"", text)",,48
+p1177,★SN 2019賃貸物件の家賃予測_t9.ipynb,213,control,if matches:,,11
+p1178,★SN 2019賃貸物件の家賃予測_t9.ipynb,213,assignment,"distances = list(map(int, matches))",,35
+p1179,★SN 2019賃貸物件の家賃予測_t9.ipynb,213,assignment,"data[f""距離_{fac}""] = min(distances)",,34
+p1180,★SN 2019賃貸物件の家賃予測_t9.ipynb,213,assignment,"data[f""距離_{fac}""] = np.nan",,26
+p1181,★SN 2019賃貸物件の家賃予測_t9.ipynb,213,control,for fac in flag_only_facilities:,,32
+p1182,★SN 2019賃貸物件の家賃予測_t9.ipynb,213,assignment,"data[f""施設_{fac}""] = int(f""【{fac}】"" in text)",,43
+p1183,★SN 2019賃貸物件の家賃予測_t9.ipynb,213,code,return pd.Series(data),,22
+p1184,★SN 2019賃貸物件の家賃予測_t9.ipynb,214,comment,特徴量を抽出,,6
+p1185,★SN 2019賃貸物件の家賃予測_t9.ipynb,214,assignment,"facility_df = all_df[""周辺環境""].apply(extract_facility_features)",,61
+p1186,★SN 2019賃貸物件の家賃予測_t9.ipynb,214,control,for col in facility_df.columns:,,31
+p1187,★SN 2019賃貸物件の家賃予測_t9.ipynb,214,assignment,all_df[col] = facility_df[col].values,,37
+p1188,★SN 2019賃貸物件の家賃予測_t9.ipynb,214,comment,int型にできるところは型変換（例：施設フラグ）,,24
+p1189,★SN 2019賃貸物件の家賃予測_t9.ipynb,214,control,"if col.startswith(""施設_""):",,25
+p1190,★SN 2019賃貸物件の家賃予測_t9.ipynb,214,assignment,"all_df[col] = all_df[col].astype(""int8"")",,40
+p1191,★SN 2019賃貸物件の家賃予測_t9.ipynb,215,assignment,"all_df[""近隣スーパーあり""] = (all_df[""距離_スーパー""].fillna(9999) <= 500).astype(""int8"")",,75
+p1192,★SN 2019賃貸物件の家賃予測_t9.ipynb,219,assignment,"all_df[""建物構造スコア""] = all_df[""建物構造""].map(structure_map).astype(""Int8"")",,68
+p1193,★SN 2019賃貸物件の家賃予測_t9.ipynb,224,assignment,"all_df[""定期借家フラグ""] = all_df[""契約期間""].fillna("""").str.contains(""定期借家"").astype(""int8"")",,81
+p1194,★SN 2019賃貸物件の家賃予測_t9.ipynb,227,explanation,新しい特徴量,,6
+p1195,★SN 2019賃貸物件の家賃予測_t9.ipynb,228,assignment,"lat_lon = pd.read_csv(Paths.P + ""data/lat_lon.csv"", header=None)",,64
+p1196,★SN 2019賃貸物件の家賃予測_t9.ipynb,228,comment,最初の列と最後の2列のインデックスを取得,,20
+p1197,★SN 2019賃貸物件の家賃予測_t9.ipynb,228,assignment,"cols_to_keep = [0, -2, -1] # 最初、最後から2番目、最後の列",,44
+p1198,★SN 2019賃貸物件の家賃予測_t9.ipynb,228,comment,実際の列番号に変換（負のインデックス対応）,,21
+p1199,★SN 2019賃貸物件の家賃予測_t9.ipynb,228,comment,必要な列だけを抽出,,9
+p1200,★SN 2019賃貸物件の家賃予測_t9.ipynb,228,assignment,lat_lon = lat_lon[cols_to_keep],,31
+p1201,★SN 2019賃貸物件の家賃予測_t9.ipynb,228,assignment,"lat_lon.columns = [""id"", ""緯度"", ""経度""]",,36
+p1202,★SN 2019賃貸物件の家賃予測_t9.ipynb,230,assignment,"all_df = all_df.merge(lat_lon[[""id"", ""緯度"", ""経度""]], on=""id"", how=""left"")",,71
+p1203,★SN 2019賃貸物件の家賃予測_t9.ipynb,231,code,"all_df[[""所在地"", ""緯度"", ""経度""]]",,27
+p1204,★SN 2019賃貸物件の家賃予測_t9.ipynb,232,import,from geopy.distance import geodesic,,35
+p1205,★SN 2019賃貸物件の家賃予測_t9.ipynb,232,assignment,"tokyo_center = (35.681236, 139.767125) # 東京駅（都心）など中心座標",,54
+p1206,★SN 2019賃貸物件の家賃予測_t9.ipynb,232,function,def calculate_distance(row):,,28
+p1207,★SN 2019賃貸物件の家賃予測_t9.ipynb,232,control,"if pd.notnull(row[""緯度""]) and pd.notnull(row[""経度""]):",,51
+p1208,★SN 2019賃貸物件の家賃予測_t9.ipynb,232,code,"return geodesic((row[""緯度""], row[""経度""]), tokyo_center).km",,56
+p1209,★SN 2019賃貸物件の家賃予測_t9.ipynb,232,code,return None # または np.nan,,24
+p1210,★SN 2019賃貸物件の家賃予測_t9.ipynb,232,assignment,"all_df[""距離_都心""] = all_df.apply(calculate_distance, axis=1)",,58
+p1211,★SN 2019賃貸物件の家賃予測_t9.ipynb,233,assignment,"coords = all_df[[""緯度"", ""経度""]].dropna()",,38
+p1212,★SN 2019賃貸物件の家賃予測_t9.ipynb,233,assignment,"all_df.loc[coords.index, ""エリアクラスタ""] = kmeans.fit_predict(coords)",,64
+p1213,★SN 2019賃貸物件の家賃予測_t9.ipynb,234,function,def compute_major_distances(row):,,33
+p1214,★SN 2019賃貸物件の家賃予測_t9.ipynb,234,control,"if pd.isna(row[""緯度""]) or pd.isna(row[""経度""]):",,44
+p1215,★SN 2019賃貸物件の家賃予測_t9.ipynb,234,assignment,"lat_lon = (row[""緯度""], row[""経度""])",,32
+p1216,★SN 2019賃貸物件の家賃予測_t9.ipynb,234,assignment,"distances = {ward: geodesic(lat_lon, center).km for ward, center in major_wards.items()}",,88
+p1217,★SN 2019賃貸物件の家賃予測_t9.ipynb,234,assignment,"nearest_ward = min(distances, key=distances.get)",,48
+p1218,★SN 2019賃貸物件の家賃予測_t9.ipynb,234,assignment,"distance_features = {f""距離_{k}"": v for k, v in distances.items()}",,64
+p1219,★SN 2019賃貸物件の家賃予測_t9.ipynb,234,assignment,"ward_distances = all_df.apply(compute_major_distances, axis=1)",,62
+p1220,★SN 2019賃貸物件の家賃予測_t9.ipynb,234,assignment,"all_df = pd.concat([all_df, ward_distances], axis=1)",,52
+p1221,★SN 2019賃貸物件の家賃予測_t9.ipynb,235,code,"all_df[[""距離_千代田区"",""距離_中央区"",""距離_港区"",""距離_新宿区"",""距離_渋谷区"",""距離_豊島区""]]",,63
+p1222,★SN 2019賃貸物件の家賃予測_t9.ipynb,239,comment,欠損値を先に埋める（重要）,,13
+p1223,★SN 2019賃貸物件の家賃予測_t9.ipynb,239,assignment,all_df[interaction_cols] = all_df[interaction_cols].fillna(0),,61
+p1224,★SN 2019賃貸物件の家賃予測_t9.ipynb,239,control,for i in range(len(interaction_cols)):,,38
+p1225,★SN 2019賃貸物件の家賃予測_t9.ipynb,239,control,"for j in range(i + 1, len(interaction_cols)):",,45
+p1226,★SN 2019賃貸物件の家賃予測_t9.ipynb,239,assignment,col1 = interaction_cols[i],,26
+p1227,★SN 2019賃貸物件の家賃予測_t9.ipynb,239,assignment,col2 = interaction_cols[j],,26
+p1228,★SN 2019賃貸物件の家賃予測_t9.ipynb,239,comment,既存カラムがある場合は一旦削除してから上書き,,22
+p1229,★SN 2019賃貸物件の家賃予測_t9.ipynb,239,control,if new_col_name in all_df.columns:,,34
+p1230,★SN 2019賃貸物件の家賃予測_t9.ipynb,239,assignment,"all_df.drop(columns=new_col_name, inplace=True)",,47
+p1231,★SN 2019賃貸物件の家賃予測_t9.ipynb,239,assignment,all_df[new_col_name] = all_df[col1] * all_df[col2],,50
+p1232,★SN 2019賃貸物件の家賃予測_t9.ipynb,241,assignment,all_df['面積_per_room'] = all_df['面積_float'] / all_df['部屋数'],,58
+p1233,★SN 2019賃貸物件の家賃予測_t9.ipynb,243,assignment,"sns.histplot(all_df['面積_per_room'], bins=50, kde=True)",,54
+p1234,★SN 2019賃貸物件の家賃予測_t9.ipynb,244,assignment,"plt.boxplot(all_df['面積_per_room'].dropna(), vert=True, patch_artist=True)",,73
+p1235,★SN 2019賃貸物件の家賃予測_t9.ipynb,245,comment,0〜1の範囲に正規化、NaNやゼロ除外,,19
+p1236,★SN 2019賃貸物件の家賃予測_t9.ipynb,260,code,"""H30地価公示_×_面積"",""H30地価公示_×_面積_per_築年数"",",,38
+p1237,★SN 2019賃貸物件の家賃予測_t9.ipynb,266,comment,条件に合う行だけに適用,,11
+p1238,★SN 2019賃貸物件の家賃予測_t9.ipynb,266,comment,値を確認（欠損含めて）,,11
+p1239,★SN 2019賃貸物件の家賃予測_t9.ipynb,269,assignment,"chikunen_cols + floor_cols +interaction2_cols+ new_features]], axis=1)",,70
+p1240,★SN 2019賃貸物件の家賃予測_t9.ipynb,269,assignment,"df_train = all_df_2[all_df_2[""id""] < 31471].copy()",,50
+p1241,★SN 2019賃貸物件の家賃予測_t9.ipynb,269,assignment,"df_test = all_df_2[all_df_2[""id""] >= 31471].copy()",,50
+p1242,★SN 2019賃貸物件の家賃予測_t9.ipynb,269,comment,"df_test.drop(columns=[""id""], inplace=True) # df_test から id カラムを削除",,65
+p1243,★SN 2019賃貸物件の家賃予測_t9.ipynb,269,assignment,X_train = df_train,,18
+p1244,★SN 2019賃貸物件の家賃予測_t9.ipynb,271,assignment,"Q1 = rent_df[""賃料""].quantile(0.25)",,33
+p1245,★SN 2019賃貸物件の家賃予測_t9.ipynb,271,assignment,IQR = Q3 - Q1,,13
+p1246,★SN 2019賃貸物件の家賃予測_t9.ipynb,271,assignment,upper_bound = Q3 + 1.5 * IQR,,28
+p1247,★SN 2019賃貸物件の家賃予測_t9.ipynb,271,comment,異常値の抽出,,6
+p1248,★SN 2019賃貸物件の家賃予測_t9.ipynb,271,assignment,"outliers = rent_df[rent_df[""賃料""] > upper_bound]",,47
+p1249,★SN 2019賃貸物件の家賃予測_t9.ipynb,272,comment,賃料の外れ値を確認,,9
+p1250,★SN 2019賃貸物件の家賃予測_t9.ipynb,272,comment,trainデータだけ抽出（賃料がある行）,,20
+p1251,★SN 2019賃貸物件の家賃予測_t9.ipynb,272,assignment,"df_outlier_check = df_outlier_check[~df_outlier_check[""賃料""].isnull()].copy()",,76
+p1252,★SN 2019賃貸物件の家賃予測_t9.ipynb,272,comment,必要な列をlog変換,,10
+p1253,★SN 2019賃貸物件の家賃予測_t9.ipynb,272,comment,標準化（zスコア）,,9
+p1254,★SN 2019賃貸物件の家賃予測_t9.ipynb,272,assignment,"std = df_outlier_check[""log_diff""].std()",,40
+p1255,★SN 2019賃貸物件の家賃予測_t9.ipynb,272,assignment,"df_outlier_check[""zscore""] = (df_outlier_check[""log_diff""] - mean) / std",,72
+p1256,★SN 2019賃貸物件の家賃予測_t9.ipynb,272,comment,外れ値の定義（例：±3以上）,,14
+p1257,★SN 2019賃貸物件の家賃予測_t9.ipynb,272,assignment,"outliers = df_outlier_check[np.abs(df_outlier_check[""zscore""]) > 3]",,67
+p1258,★SN 2019賃貸物件の家賃予測_t9.ipynb,272,code,"display(outliers[[""賃料"", ""H30地価公示_統合_×_面積_per_築年数"", ""zscore""]].sort_values(""zscore""))",,84
+p1259,★SN 2019賃貸物件の家賃予測_t9.ipynb,273,comment,外れ値の z-score 計算（前処理と同じ）,,23
+p1260,★SN 2019賃貸物件の家賃予測_t9.ipynb,273,comment,zスコアが±3以内の行だけ学習に使う 外れ値を除外,,25
+p1261,★SN 2019賃貸物件の家賃予測_t9.ipynb,273,assignment,"valid_idx = df_outlier_check[np.abs(df_outlier_check[""zscore""]) <= 3].index",,75
+p1262,★SN 2019賃貸物件の家賃予測_t9.ipynb,273,comment,学習データを制限,,8
+p1263,★SN 2019賃貸物件の家賃予測_t9.ipynb,273,assignment,X_train_clean = X_train.loc[valid_idx].copy(),,45
+p1264,★SN 2019賃貸物件の家賃予測_t9.ipynb,273,assignment,y_train_clean = y_train.loc[valid_idx].copy(),,45
+p1265,★SN 2019賃貸物件の家賃予測_t9.ipynb,274,comment,外れ値判定と補正対象の index,,17
+p1266,★SN 2019賃貸物件の家賃予測_t9.ipynb,274,comment,地価ベースの予測値に log_diff の中央値を加える,,28
+p1267,★SN 2019賃貸物件の家賃予測_t9.ipynb,276,assignment,X_train = X_train_clean,,23
+p1268,★SN 2019賃貸物件の家賃予測_t9.ipynb,276,assignment,y_train = y_train_clean,,23
+p1269,★SN 2019賃貸物件の家賃予測_t9.ipynb,279,comment,2:グループKfold,,11
+p1270,★SN 2019賃貸物件の家賃予測_t9.ipynb,280,comment,LGBM 回帰、評価指標RMSEの場合,,19
+p1271,★SN 2019賃貸物件の家賃予測_t9.ipynb,280,control,"if model_select in [1, 2]:",,26
+p1272,★SN 2019賃貸物件の家賃予測_t9.ipynb,280,code,"'learning_rate': 0.1, #0.1",,26
+p1273,★SN 2019賃貸物件の家賃予測_t9.ipynb,280,code,"'num_leaves': 16, #16,31",,24
+p1274,★SN 2019賃貸物件の家賃予測_t9.ipynb,281,control,if model_select == 1:,,21
+p1275,★SN 2019賃貸物件の家賃予測_t9.ipynb,281,assignment,"cv = KFold(n_splits=n_splits, shuffle=True, random_state=122)",,61
+p1276,★SN 2019賃貸物件の家賃予測_t9.ipynb,281,control,"for nfold, (train_idx, val_idx) in enumerate(cv.split(X_train)):",,64
+p1277,★SN 2019賃貸物件の家賃予測_t9.ipynb,281,assignment,"model_lgb = lgb.LGBMRegressor(**params,)",,40
+p1278,★SN 2019賃貸物件の家賃予測_t9.ipynb,281,code,model_lgb.fit(,,14
+p1279,★SN 2019賃貸物件の家賃予測_t9.ipynb,281,code,lgb.log_evaluation(0),,21
+p1280,★SN 2019賃貸物件の家賃予測_t9.ipynb,281,comment,log1pスケールで予測されたものを戻してからRMSEを計算する,,32
+p1281,★SN 2019賃貸物件の家賃予測_t9.ipynb,281,assignment,"rmse_tr_orig = np.sqrt(mean_squared_error(np.expm1(y_tr), np.expm1(y_tr_pred)))",,79
+p1282,★SN 2019賃貸物件の家賃予測_t9.ipynb,281,assignment,"rmse_va_orig = np.sqrt(mean_squared_error(np.expm1(y_va), np.expm1(y_va_pred)))",,79
+p1283,★SN 2019賃貸物件の家賃予測_t9.ipynb,281,code,"print(""[RMSE] tr: {:.2f}, va: {:.2f}"".format(rmse_tr_orig, rmse_va_orig))",,73
+p1284,★SN 2019賃貸物件の家賃予測_t9.ipynb,281,code,"metrics.append([nfold, rmse_tr_orig, rmse_va_orig])",,51
+p1285,★SN 2019賃貸物件の家賃予測_t9.ipynb,281,code,models.append(model_lgb),,24
+p1286,★SN 2019賃貸物件の家賃予測_t9.ipynb,281,code,'nfold': nfold,,14
+p1287,★SN 2019賃貸物件の家賃予測_t9.ipynb,282,assignment,model_lgb = models_lgb[0] # 複数ある場合は平均でもOK,,41
+p1288,★SN 2019賃貸物件の家賃予測_t9.ipynb,282,control,for i in range(len(X_test_sorted)):,,35
+p1289,★SN 2019賃貸物件の家賃予測_t9.ipynb,282,assignment,row = X_test_sorted.iloc[[i]] # DataFrame形式で1行取り出し,,50
+p1290,★SN 2019賃貸物件の家賃予測_t9.ipynb,282,assignment,"row_input = row.drop(columns=[""time""], errors=""ignore"") # 特徴量だけ",,63
+p1291,★SN 2019賃貸物件の家賃予測_t9.ipynb,282,assignment,pred = model_lgb.predict(row_input)[0],,38
+p1292,★SN 2019賃貸物件の家賃予測_t9.ipynb,283,code,"""time"": test[""time""],",,21
+p1293,★SN 2019賃貸物件の家賃予測_t9.ipynb,283,code,"""price"": preds",,14
+p1294,★SN 2019賃貸物件の家賃予測_t9.ipynb,286,comment,グループKfold,,9
+p1295,★SN 2019賃貸物件の家賃予測_t9.ipynb,286,import,from sklearn.model_selection import GroupKFold,,46
+p1296,★SN 2019賃貸物件の家賃予測_t9.ipynb,286,comment,"グループ列（例: 物件ID, ユーザーIDなど）",,24
+p1297,★SN 2019賃貸物件の家賃予測_t9.ipynb,286,assignment,"groups = X_train[""group_column""] # ←ここは適宜変更！",,44
+p1298,★SN 2019賃貸物件の家賃予測_t9.ipynb,286,assignment,"cv = GroupKFold(n_splits=n_splits, shuffle=True, random_state=123)",,66
+p1299,★SN 2019賃貸物件の家賃予測_t9.ipynb,286,control,"for nfold, (train_idx, val_idx) in enumerate(cv.split(X_train, y_train, groups=groups)):",,88
+p1300,★SN 2019賃貸物件の家賃予測_t9.ipynb,286,assignment,y_tr_pred = model.predict(x_tr),,31
+p1301,★SN 2019賃貸物件の家賃予測_t9.ipynb,286,assignment,y_va_pred = model.predict(x_va),,31
+p1302,★SN 2019賃貸物件の家賃予測_t9.ipynb,286,code,"""imp"": model.feature_importances_,",,34
+p1303,★SN 2019賃貸物件の家賃予測_t9.ipynb,288,code,"'iterations': 10000, #10000,",,28
+p1304,★SN 2019賃貸物件の家賃予測_t9.ipynb,288,assignment,model_cat = CatBoostRegressor(**cat_params),,43
+p1305,★SN 2019賃貸物件の家賃予測_t9.ipynb,288,assignment,"model_cat.fit(x_tr, y_tr, eval_set=(x_va, y_va), use_best_model=True)",,69
+p1306,★SN 2019賃貸物件の家賃予測_t9.ipynb,288,code,models.append(model_cat),,24
+p1307,★SN 2019賃貸物件の家賃予測_t9.ipynb,288,code,"""imp"": model_cat.get_feature_importance(),",,42
+p1308,★SN 2019賃貸物件の家賃予測_t9.ipynb,289,import,import xgboost as xgb,,21
+p1309,★SN 2019賃貸物件の家賃予測_t9.ipynb,289,import,from sklearn.model_selection import KFold,,41
+p1310,★SN 2019賃貸物件の家賃予測_t9.ipynb,289,assignment,model_xgb = xgb.XGBRegressor(,,29
+p1311,★SN 2019賃貸物件の家賃予測_t9.ipynb,289,assignment,"learning_rate=0.1,#0.1",,22
+p1312,★SN 2019賃貸物件の家賃予測_t9.ipynb,289,code,model_xgb.fit(,,14
+p1313,★SN 2019賃貸物件の家賃予測_t9.ipynb,289,assignment,verbose=False,,13
+p1314,★SN 2019賃貸物件の家賃予測_t9.ipynb,289,assignment,y_tr_pred = model_xgb.predict(x_tr),,35
+p1315,★SN 2019賃貸物件の家賃予測_t9.ipynb,289,assignment,y_va_pred = model_xgb.predict(x_va),,35
+p1316,★SN 2019賃貸物件の家賃予測_t9.ipynb,289,code,models.append(model_xgb),,24
+p1317,★SN 2019賃貸物件の家賃予測_t9.ipynb,289,assignment,booster = model_xgb.get_booster(),,33
+p1318,★SN 2019賃貸物件の家賃予測_t9.ipynb,289,assignment,importance_dict = booster.get_score(importance_type='weight'),,61
+p1319,★SN 2019賃貸物件の家賃予測_t9.ipynb,289,code,"""col"": list(importance_dict.keys()),",,36
+p1320,★SN 2019賃貸物件の家賃予測_t9.ipynb,289,code,"""imp"": list(importance_dict.values()),",,38
+p1321,★SN 2019賃貸物件の家賃予測_t9.ipynb,292,import,from IPython.display import Audio,,33
+p1322,★SN 2019賃貸物件の家賃予測_t9.ipynb,292,assignment,duration = 0.5 # 秒,,18
+p1323,★SN 2019賃貸物件の家賃予測_t9.ipynb,292,assignment,freq = 440 # Hz（ラの音）,,20
+p1324,★SN 2019賃貸物件の家賃予測_t9.ipynb,292,assignment,"t = np.linspace(0, duration, int(sampling_rate * duration), False)",,66
+p1325,★SN 2019賃貸物件の家賃予測_t9.ipynb,292,assignment,tone = np.sin(freq * 2 * np.pi * t),,35
+p1326,★SN 2019賃貸物件の家賃予測_t9.ipynb,292,assignment,"Audio(tone, rate=sampling_rate, autoplay=True)",,46
+p1327,★SN 2019賃貸物件の家賃予測_t9.ipynb,293,control,if time_a != 99:,,16
+p1328,★SN 2019賃貸物件の家賃予測_t9.ipynb,293,control,"else: print(""計測不可"")",,19
+p1329,★SN 2019賃貸物件の家賃予測_t9.ipynb,297,assignment,explainer = shap.TreeExplainer(model),,37
+p1330,★SN 2019賃貸物件の家賃予測_t9.ipynb,300,assignment,X_test = df_test,,16
+p1331,★SN 2019賃貸物件の家賃予測_t9.ipynb,304,assignment,X_test = X_test.reset_index(drop=True),,38
+p1332,★SN 2019賃貸物件の家賃予測_t9.ipynb,306,control,for model in models:,,20
+p1333,★SN 2019賃貸物件の家賃予測_t9.ipynb,306,assignment,y_pred = model.predict(X_test),,30
+p1334,★SN 2019賃貸物件の家賃予測_t9.ipynb,306,code,y_test_preds.append(np.expm1(y_pred)) # log1p逆変換,,48
+p1335,★SN 2019賃貸物件の家賃予測_t9.ipynb,306,code,"'id': df_test_id.id,",,20
+p1336,★SN 2019賃貸物件の家賃予測_t9.ipynb,306,code,'価格': y_test_pred_avg,,21
+p1337,★SN 2019賃貸物件の家賃予測_t9.ipynb,312,import,import sys,,10
+p1338,★SN 2019賃貸物件の家賃予測_t9.ipynb,312,control,if A == 0:,,10
+p1339,★SN 2019賃貸物件の家賃予測_t9.ipynb,312,code,sys.exit(),,10
+p1340,★SN 2019賃貸物件の家賃予測_t9.ipynb,314,assignment,"all_df_3 = all_df[[""id"",""所在地_clean"", ""築年数_float"", ""面積_float"", ""所在階_num"", ""部屋数換算"",""所在地""]]",,88
+p1341,★SN 2019賃貸物件の家賃予測_t9.ipynb,314,assignment,"all_df_3[""group_column""] = all_df_3[""group_column""].apply(hash)",,63
+p1342,★SN 2019賃貸物件の家賃予測_t9.ipynb,314,assignment,"all_df_3_train = all_df_3.loc[all_df_3[""id""] < 31471].copy()",,60
+p1343,★SN 2019賃貸物件の家賃予測_t9.ipynb,317,assignment,"traiin_rent = train[[""id"",""賃料""]]",,32
+p1344,★SN 2019賃貸物件の家賃予測_t9.ipynb,319,comment,IDをキーにしてマージ（左側：all_df_3_test）,,29
+p1345,★SN 2019賃貸物件の家賃予測_t9.ipynb,319,assignment,"all_df_3_train = all_df_3_train.merge(traiin_rent, on=""id"", how=""left"")",,71
+p1346,★SN 2019賃貸物件の家賃予測_t9.ipynb,321,assignment,all_df_3_train_clean = all_df_3_train.loc[valid_idx].copy(),,59
+p1347,★SN 2019賃貸物件の家賃予測_t9.ipynb,325,assignment,"all_df_3_test = all_df_3.loc[all_df_3[""id""] >= 31471].copy()",,60
+p1348,★SN 2019賃貸物件の家賃予測_t9.ipynb,329,control,if filled == 1:,,15
+p1349,★SN 2019賃貸物件の家賃予測_t9.ipynb,329,comment,埋込ステップ：段階が進むごとに精度を上げる,,21
+p1350,★SN 2019賃貸物件の家賃予測_t9.ipynb,329,code,"[""所在地_clean"", ""築年数_float"", ""面積_float""], # 第2段階",,46
+p1351,★SN 2019賃貸物件の家賃予測_t9.ipynb,329,code,"[""所在地_clean"", ""築年数_float"", ""面積_float"", ""所在階_num""], # 第3段階",,57
+p1352,★SN 2019賃貸物件の家賃予測_t9.ipynb,329,code,"[""所在地_clean"", ""築年数_float"", ""面積_float"", ""所在階_num"", ""部屋数換算""], # 第4段階",,66
+p1353,★SN 2019賃貸物件の家賃予測_t9.ipynb,329,code,"[""所在地_clean"", ""築年数_float"", ""面積_float"", ""所在階_num"", ""部屋数換算"",""所在地""] # 第5段階",,71
+p1354,★SN 2019賃貸物件の家賃予測_t9.ipynb,329,control,"for i, cols in enumerate(fill_steps, start=1):",,46
+p1355,★SN 2019賃貸物件の家賃予測_t9.ipynb,329,comment,trainで平均計算,,10
+p1356,★SN 2019賃貸物件の家賃予測_t9.ipynb,329,assignment,"df_mean = all_df_3_train_clean.groupby(cols)[""賃料""].mean().reset_index()",,71
+p1357,★SN 2019賃貸物件の家賃予測_t9.ipynb,329,assignment,"df_mean = df_mean.rename(columns={""賃料"": f""賃料_step{i}""})",,55
+p1358,★SN 2019賃貸物件の家賃予測_t9.ipynb,329,comment,testとマージ,,8
+p1359,★SN 2019賃貸物件の家賃予測_t9.ipynb,329,assignment,"all_df_3_test_2 = all_df_3_test_2.merge(df_mean, on=cols, how=""left"")",,69
+p1360,★SN 2019賃貸物件の家賃予測_t9.ipynb,329,comment,該当部分を置き換え,,9
+p1361,★SN 2019賃貸物件の家賃予測_t9.ipynb,329,assignment,"valid = all_df_3_test_2[f""賃料_step{i}""].notnull()",,48
+p1362,★SN 2019賃貸物件の家賃予測_t9.ipynb,329,assignment,"all_df_3_test_2.loc[valid, ""賃料_pred""] = all_df_3_test_2.loc[valid, f""賃料_step{i}""]",,81
+p1363,★SN 2019賃貸物件の家賃予測_t9.ipynb,333,assignment,"all_df_3_train_clean[all_df_3_train_clean[""group_column""] == 5116511701863911329]",,81
